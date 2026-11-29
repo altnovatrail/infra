@@ -558,7 +558,7 @@ A Custom-Time cannot decrease, but a rewrite of the object resets it. A form wit
 | the rung | `author`; the default `full` | `admission.rung` of `deploy/production.json` and `api_admission_rung` of `tofu/production.auto.tfvars`, held equal by the list's check |
 | the facts | what holds for `novatrail` alone: Anthropic's data processing agreement, for adults | `deploy/production/facts.json` |
 | the key | the secret `api-anthropic-key`, one exact version, mounted in the service alone as `/etc/api/anthropic/key`, its path in `API_ANTHROPIC_KEY_FILE` | `api_anthropic_key_version`; the value — the operator, by hand |
-| the catalog | the modules `tofu/production.auto.tfvars` names, `novatrail/english-essays` among them | `api_catalog_modules`, `API_CATALOG_MODULES` of the service and of the jobs `check` |
+| the catalog | the modules `tofu/production.auto.tfvars` names, `novatrail/english-essays` and the six grades of the course `novatrail/olympiad-tasks` among them | `api_catalog_modules`, `API_CATALOG_MODULES` of the service and of the jobs `check` |
 | the mode of reading | `single`, one reading by one model for everyone, as by default; `pair`, two readers, only when chosen | `api_reading_mode`, `API_READING_MODE` of the service and of the jobs `check` |
 
 **The order of opening it:**
