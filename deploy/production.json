@@ -11,10 +11,10 @@
     }
   },
   "app": {
-    "release": "v0.1.75",
+    "release": "v0.1.76",
     "archive": {
-      "name": "app_v0.1.75.tar.gz",
-      "sha256": "0048679234ae1ad8099019622ae729f237f3c880bf2884da40755b32fc8dfdb5"
+      "name": "app_v0.1.76.tar.gz",
+      "sha256": "4fdf9d50928447007ad4b1114715260e84fd6684baeb569876a7e8a8841c354e"
     },
     "deployment": {
       "sha256": "13e18579cf1f53c10f0bd2a3ff704fdc75e8224ba1b6a804d04e3a3cadf26cd4"
