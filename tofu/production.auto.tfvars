@@ -32,7 +32,7 @@ api_serving = true
 # and the version of api-anthropic-key the operator added by hand.
 api_admission_rung = "author"
 api_catalog_modules = [
-  "novatrail/olympiad-math", "novatrail/check-board", "novatrail/english-essays",
+  "novatrail/check-board", "novatrail/english-essays",
   "novatrail/olympiad-tasks-1", "novatrail/olympiad-tasks-2", "novatrail/olympiad-tasks-3",
   "novatrail/olympiad-tasks-4", "novatrail/olympiad-tasks-5", "novatrail/olympiad-tasks-6",
 ]
