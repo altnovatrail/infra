@@ -486,7 +486,7 @@ run "the_rung_the_catalog_and_the_key_reach_the_service_and_the_check" {
     api_serving               = true
     api_admission_rung        = "author"
     api_reading_mode          = "single"
-    api_catalog_modules       = ["novatrail/olympiad-math", "novatrail/check-board"]
+    api_catalog_modules       = ["novatrail/olympiad-tasks-1", "novatrail/check-board"]
     api_anthropic_key_version = "3"
   }
 
@@ -494,7 +494,7 @@ run "the_rung_the_catalog_and_the_key_reach_the_service_and_the_check" {
     condition = alltrue([for env in [google_cloud_run_v2_service.api[0].template[0].containers[0].env, google_cloud_run_v2_job.api["check"].template[0].template[0].containers[0].env] :
       one([for e in env : e.value if e.name == "API_ADMISSION_RUNG"]) == "author" &&
       one([for e in env : e.value if e.name == "API_READING_MODE"]) == "single" &&
-      one([for e in env : e.value if e.name == "API_CATALOG_MODULES"]) == "novatrail/olympiad-math,novatrail/check-board"
+      one([for e in env : e.value if e.name == "API_CATALOG_MODULES"]) == "novatrail/olympiad-tasks-1,novatrail/check-board"
     ])
     error_message = "The service and the job of the check are told the rung author, the mode single and the list of modules, by commas, in its order."
   }
