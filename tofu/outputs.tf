@@ -57,6 +57,18 @@ output "hosting_url" {
   value       = google_firebase_hosting_site.app.default_url
 }
 
+# The widgets' site and its address, which production/deployment.json names as widgets: the
+# rollout releases the widgets' bundles on it.
+output "widgets_site" {
+  description = "The Hosting site the widgets' bundles are published to, the widgets' domain."
+  value       = google_firebase_hosting_site.widgets.site_id
+}
+
+output "widgets_url" {
+  description = "The address of the widgets' domain, the origin /deployment.json names as widgets."
+  value       = google_firebase_hosting_site.widgets.default_url
+}
+
 # What production/deployment.json names in signIn, for the operator to write into it: the file is
 # the list's, reviewed in its pull request, and the deployment copies it as it is.
 output "app_sign_in" {

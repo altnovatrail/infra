@@ -30,7 +30,8 @@ mock_provider "google-beta" {
 # The variables every run starts from are in tests/terraform.tfvars.
 
 # Firebase in the project, and its default Hosting site under the project's id, which makes app's
-# address <project>.web.app; the configuration never deletes it.
+# address <project>.web.app, and the widgets' site beside it, <project>-widgets.web.app, made after
+# it; the configuration deletes neither.
 run "the_site_is_the_projects_and_kept" {
   command = plan
 
@@ -47,6 +48,34 @@ run "the_site_is_the_projects_and_kept" {
   assert {
     condition     = google_firebase_project.this.project == "novatrail-test-0"
     error_message = "Firebase is given to the platform's project."
+  }
+
+  assert {
+    condition     = google_firebase_hosting_site.widgets.site_id == "novatrail-test-0-widgets" && output.widgets_site == "novatrail-test-0-widgets"
+    error_message = "The widgets' site is the project's id and -widgets, so the widgets' domain is novatrail-test-0-widgets.web.app."
+  }
+
+  assert {
+    condition     = google_firebase_hosting_site.widgets.deletion_policy == "PREVENT"
+    error_message = "The configuration never deletes the widgets' site, whose address every build of the platform frames its widgets from."
+  }
+}
+
+# The widgets' site's address is the output a deployment names in /deployment.json: applied against
+# the mocks, the address is the site's default_url, whatever the provider gives.
+run "the_widgets_url_is_the_widgets_sites_address" {
+  command = apply
+
+  override_resource {
+    target = google_firebase_hosting_site.widgets
+    values = {
+      default_url = "https://novatrail-test-0-widgets.web.app"
+    }
+  }
+
+  assert {
+    condition     = output.widgets_url == "https://novatrail-test-0-widgets.web.app"
+    error_message = "widgets_url is the widgets' site's address."
   }
 }
 

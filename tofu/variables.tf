@@ -7,8 +7,8 @@ variable "project_id" {
   type        = string
 
   validation {
-    condition     = can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.project_id))
-    error_message = "project_id is a project id: 6 to 30 lowercase letters, digits and hyphens, starting with a letter and not ending with a hyphen."
+    condition     = can(regex("^[a-z][a-z0-9-]{4,20}[a-z0-9]$", var.project_id))
+    error_message = "project_id is a project id of 6 to 22 lowercase letters, digits and hyphens, starting with a letter and not ending with a hyphen: the widgets' site, <project>-widgets, keeps within the 30 characters of a Hosting site's ID."
   }
 }
 

@@ -8,13 +8,13 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { after, before, test } from "node:test";
+import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 import { check, release, releaseMessage, ROUND_EVERY, ROUNDS, ROUNDS_FOR, servingConfig } from "../app.mjs";
+import { hosting, hostingApi, releasedFiles } from "./hosting-stub.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, "..", "app.mjs");
@@ -28,100 +28,49 @@ const hash = (bytes) => crypto.createHash("sha256").update(bytes).digest("hex");
 
 const deploymentSchema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
-  $id: "https://altnovatrail.github.io/spec/deployment/1/deployment.schema.json",
+  $id: "https://altnovatrail.github.io/spec/deployment/2/deployment.schema.json",
   type: "object",
   properties: {
-    format: { const: 1 },
+    format: { const: 2 },
     api: { type: "string", pattern: "^https://" },
+    widgets: { type: "string", pattern: "^https://" },
     signIn: { type: "object" },
   },
-  required: ["format", "api", "signIn"],
+  required: ["format", "api", "widgets", "signIn"],
   unevaluatedProperties: false,
 };
 const cspTable = {
   "default-src": "'none'",
   "script-src": "'self' https://apis.google.com",
   "connect-src": "'self' {api} https://identitytoolkit.googleapis.com",
-  "frame-src": "https://{authDomain}",
+  "frame-src": "https://{authDomain} {widgets}",
 };
 const deployment = {
-  format: 1,
+  format: 2,
   api: "https://api-123456789012.us-east4.run.app",
+  widgets: "https://novatrail-test-0-widgets.web.app",
   signIn: { service: "firebase", apiKey: "synthetic-key", authDomain: "novatrail-test-0.firebaseapp.com", projectId: "novatrail-test-0", appId: "1:2:web:3" },
 };
 const wantedCsp =
-  "default-src 'none'; script-src 'self' https://apis.google.com; connect-src 'self' https://api-123456789012.us-east4.run.app https://identitytoolkit.googleapis.com; frame-src https://novatrail-test-0.firebaseapp.com; frame-ancestors 'none'";
+  "default-src 'none'; script-src 'self' https://apis.google.com; connect-src 'self' https://api-123456789012.us-east4.run.app https://identitytoolkit.googleapis.com; frame-src https://novatrail-test-0.firebaseapp.com https://novatrail-test-0-widgets.web.app; frame-ancestors 'none'";
 
-// The stand-in for Hosting's API: the live channel's release, the versions made, every call in
-// order, the files uploaded by their hash. `known` are the hashes Hosting holds already and does
-// not ask for; `fail` makes a call of that method and path answer 403.
-let server;
-let base;
-const hosting = { reset() {
-  Object.assign(this, { site: "novatrail-test-0", calls: [], live: {}, versions: {}, uploads: {}, known: new Set(), fail: null, released: null });
-} };
-hosting.reset();
 
-before(async () => {
-  server = http.createServer((req, res) => {
-    const chunks = [];
-    req.on("data", (c) => chunks.push(c));
-    req.on("end", () => {
-      const body = Buffer.concat(chunks);
-      const url = new URL(req.url, base);
-      const call = `${req.method} ${url.pathname}${url.search}`;
-      hosting.calls.push(call);
-      const answer = (status, json) => {
-        res.writeHead(status, { "Content-Type": "application/json" });
-        res.end(json === undefined ? "" : JSON.stringify(json));
-      };
-      if (req.headers.authorization !== "Bearer synthetic-token") return answer(401, { error: "no token" });
-      if (hosting.fail && call.startsWith(hosting.fail)) return answer(403, { error: { message: "denied" } });
-      let m;
-      if (req.method === "GET" && url.pathname === `/v1beta1/sites/${hosting.site}/channels/live`) return answer(200, { name: `sites/${hosting.site}/channels/live`, ...hosting.live });
-      if (req.method === "POST" && url.pathname === `/v1beta1/sites/${hosting.site}/versions`) {
-        const name = `sites/${hosting.site}/versions/v${Object.keys(hosting.versions).length + 1}`;
-        hosting.versions[name] = { ...JSON.parse(body), files: {}, status: "CREATED" };
-        return answer(200, { name, status: "CREATED" });
-      }
-      if (req.method === "POST" && (m = url.pathname.match(/^\/v1beta1\/(sites\/[a-z0-9-]+\/versions\/v\d+):populateFiles$/))) {
-        const version = hosting.versions[m[1]];
-        const { files } = JSON.parse(body);
-        Object.assign(version.files, files);
-        return answer(200, { uploadRequiredHashes: [...new Set(Object.values(files))].filter((h) => !hosting.known.has(h) && !hosting.uploads[h]), uploadUrl: `${base}/upload/${m[1]}` });
-      }
-      if (req.method === "POST" && (m = url.pathname.match(/^\/upload\/sites\/[a-z0-9-]+\/versions\/v\d+\/([0-9a-f]{64})$/))) {
-        if (req.headers["content-type"] !== "application/octet-stream" || hash(body) !== m[1]) return answer(400, { error: "not the file of that hash" });
-        hosting.uploads[m[1]] = body;
-        return answer(200);
-      }
-      if (req.method === "PATCH" && (m = url.pathname.match(/^\/v1beta1\/(sites\/[a-z0-9-]+\/versions\/v\d+)$/)) && url.searchParams.get("update_mask") === "status") {
-        const version = hosting.versions[m[1]];
-        const missing = Object.values(version.files).filter((h) => !hosting.known.has(h) && !hosting.uploads[h]);
-        if (missing.length) return answer(400, { error: "files not uploaded" });
-        version.status = JSON.parse(body).status;
-        return answer(200, { name: m[1], status: version.status });
-      }
-      if (req.method === "POST" && url.pathname === `/v1beta1/sites/${hosting.site}/releases`) {
-        const versionName = url.searchParams.get("versionName");
-        if (hosting.versions[versionName]?.status !== "FINALIZED") return answer(400, { error: "not finalized" });
-        hosting.released = { versionName, message: JSON.parse(body).message };
-        return answer(200, { name: `sites/${hosting.site}/releases/r1`, ...hosting.released });
-      }
-      answer(404, { error: `stub: no ${call}` });
-    });
-  });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  base = `http://127.0.0.1:${server.address().port}`;
-});
-after(() => server.close());
 
 // A folder of releases of app, a deploy/ with the list naming `tag`, and the configuration's
 // outputs. `builds` are the tags to make, each with the assets it holds.
 // The configuration's outputs for the site and its address, with api's service there and its
-// address the one deployment.json names, unless `api` says otherwise.
+// address the one deployment.json names, and the widgets' site deployment.json names, unless
+// `api` says otherwise.
 const outputsOf = (site, url, api = {}) =>
-  JSON.stringify({ hosting_site: { value: site }, hosting_url: { value: url }, api_service_url: { value: "https://api-a1b2c3d4e5-uk.a.run.app" }, api_origin: { value: deployment.api }, ...api });
+  JSON.stringify({
+    hosting_site: { value: site },
+    hosting_url: { value: url },
+    widgets_site: { value: `${site}-widgets` },
+    widgets_url: { value: `https://${site}-widgets.web.app` },
+    api_service_url: { value: "https://api-a1b2c3d4e5-uk.a.run.app" },
+    api_origin: { value: deployment.api },
+    ...api,
+  });
 
 function world({ tag = "v0.3.0", builds = { "v0.3.0": ["index-new.js"], "v0.2.0": ["index-old.js"] }, change, edit } = {}) {
   hosting.reset();
@@ -198,7 +147,7 @@ function world({ tag = "v0.3.0", builds = { "v0.3.0": ["index-new.js"], "v0.2.0"
     outputsFile,
     site,
     release: ({ breaks, token = "synthetic-token", refuse = "//", fetchSite = site(breaks), sleep = noSleep, log } = {}) =>
-      release({ outputsFile, deployDir: deploy, token, api: `${base}/v1beta1`, standIns: { ...standIns, verifier: ["/bin/sh", verify, refuse] }, fetchSite, sleep, log }),
+      release({ outputsFile, deployDir: deploy, token, api: hostingApi(), standIns: { ...standIns, verifier: ["/bin/sh", verify, refuse] }, fetchSite, sleep, log }),
     check: ({ breaks, fetchSite = site(breaks), log } = {}) => check({ outputsFile, deployDir: deploy, standIns, fetchSite, log }),
   };
 }
@@ -207,11 +156,8 @@ function world({ tag = "v0.3.0", builds = { "v0.3.0": ["index-new.js"], "v0.2.0"
 // release at once, unless a test gives a sleep of its own.
 const noSleep = async () => {};
 
-// The files of the version released, by path, unzipped.
-function releasedFiles() {
-  const version = hosting.versions[hosting.released.versionName];
-  return Object.fromEntries(Object.entries(version.files).map(([where, h]) => [where, zlib.gunzipSync(hosting.uploads[h]).toString()]));
-}
+// The files of the version released, by path, unzipped, as text.
+const releasedText = () => Object.fromEntries(Object.entries(releasedFiles()).map(([where, bytes]) => [where, bytes.toString()]));
 
 test("a first release: the build and deployment.json in one version, configured, finalized and released with the build named", async () => {
   const w = world();
@@ -227,7 +173,7 @@ test("a first release: the build and deployment.json in one version, configured,
       `POST /v1beta1/sites/novatrail-test-0/releases?versionName=${encodeURIComponent("sites/novatrail-test-0/versions/")}v*`,
     ],
   );
-  const files = releasedFiles();
+  const files = releasedText();
   assert.deepEqual(Object.keys(files).sort(), ["/LICENSE", "/NOTICE", "/assets/index-new.js", "/csp.json", "/deployment.json", "/deployment.schema.json", "/index.html"]);
   assert.equal(files["/index.html"], "<!doctype html><title>app v0.3.0</title>");
   assert.deepEqual(JSON.parse(files["/deployment.json"]), deployment);
@@ -258,7 +204,7 @@ test("the next release keeps the assets of the build released, verified again, a
   const w = world();
   hosting.live = { release: { name: "sites/novatrail-test-0/releases/r0", message: releaseMessage(w.archives["v0.2.0"]) } };
   const lines = await w.release();
-  const files = releasedFiles();
+  const files = releasedText();
   assert.deepEqual(Object.keys(files).sort(), ["/LICENSE", "/NOTICE", "/assets/index-new.js", "/assets/index-old.js", "/csp.json", "/deployment.json", "/deployment.schema.json", "/index.html"]);
   assert.equal(files["/assets/index-old.js"], "// index-old.js of v0.2.0");
   assert.equal(files["/index.html"], "<!doctype html><title>app v0.3.0</title>");
@@ -276,14 +222,14 @@ test("the same build released again keeps the assets the first release of it kep
   const w = world();
   hosting.live = { release: { message: releaseMessage(w.archives["v0.3.0"], w.archives["v0.2.0"]) } };
   await w.release();
-  assert.ok(Object.keys(releasedFiles()).includes("/assets/index-old.js"));
+  assert.ok(Object.keys(releasedText()).includes("/assets/index-old.js"));
   assert.equal(hosting.released.message, releaseMessage(w.archives["v0.3.0"], w.archives["v0.2.0"]));
 
   // Released already with nothing kept, it keeps nothing again.
   const first = world();
   hosting.live = { release: { message: releaseMessage(first.archives["v0.3.0"]) } };
   const lines = await first.release();
-  assert.deepEqual(Object.keys(releasedFiles()).filter((f) => f.startsWith("/assets/")), ["/assets/index-new.js"]);
+  assert.deepEqual(Object.keys(releasedText()).filter((f) => f.startsWith("/assets/")), ["/assets/index-new.js"]);
   assert.match(lines.join("\n"), /is released already, with no build before it kept/);
   assert.equal(hosting.released.message, releaseMessage(first.archives["v0.3.0"]));
 });
@@ -292,7 +238,7 @@ test("a file of the same path in both builds is the new build's", async () => {
   const w = world({ builds: { "v0.3.0": ["shared.js"], "v0.2.0": ["shared.js"] } });
   hosting.live = { release: { message: releaseMessage(w.archives["v0.2.0"]) } };
   await w.release();
-  assert.equal(releasedFiles()["/assets/shared.js"], "// shared.js of v0.3.0");
+  assert.equal(releasedText()["/assets/shared.js"], "// shared.js of v0.3.0");
 });
 
 test("only the files Hosting asks for are uploaded", async () => {
@@ -364,12 +310,12 @@ test("refusals before anything is made on Hosting", async (t) => {
       },
       change: (b) => fs.writeFileSync(path.join(b, "deployment.schema.json"), JSON.stringify({ ...deploymentSchema, properties: { ...deploymentSchema.properties, api: { type: "string" } } })),
     });
-    await assert.rejects(w.release(), /refused by spec's deployment configuration 1, at api, by the rule deployment\.loopback/);
+    await assert.rejects(w.release(), /refused by spec's deployment configuration 2, at api, by the rule deployment\.loopback/);
     assert.equal(hosting.calls.length, 0, "nothing is asked of Hosting");
   });
   await t.test("a build of another version of the deployment configuration", async () => {
-    const w = world({ change: (b) => fs.writeFileSync(path.join(b, "deployment.schema.json"), JSON.stringify({ ...deploymentSchema, $id: "https://altnovatrail.github.io/spec/deployment/2/deployment.schema.json" })) });
-    await assert.rejects(w.release(), /the build reads the deployment configuration 2, and spec at the submodule's tag is of 1/);
+    const w = world({ change: (b) => fs.writeFileSync(path.join(b, "deployment.schema.json"), JSON.stringify({ ...deploymentSchema, $id: "https://altnovatrail.github.io/spec/deployment/3/deployment.schema.json" })) });
+    await assert.rejects(w.release(), /the build reads the deployment configuration 3, and spec at the submodule's tag is of 2/);
     assert.equal(hosting.calls.length, 0, "nothing is asked of Hosting");
   });
   await t.test("no service of api yet: app waits for it", async () => {
@@ -382,6 +328,18 @@ test("refusals before anything is made on Hosting", async (t) => {
     const w = world();
     fs.writeFileSync(w.outputsFile, outputsOf("novatrail-test-0", "https://novatrail-test-0.web.app", { api_origin: { value: "https://api-999999999999.us-east4.run.app" } }));
     await assert.rejects(w.release(), /names api "https:\/\/api-123456789012\.us-east4\.run\.app", not the service's address, https:\/\/api-999999999999\.us-east4\.run\.app/);
+    assert.equal(hosting.calls.length, 0, "nothing is asked of Hosting");
+  });
+  await t.test("a deployment.json whose widgets is not the widgets' site's address", async () => {
+    const w = world();
+    fs.writeFileSync(w.outputsFile, outputsOf("novatrail-test-0", "https://novatrail-test-0.web.app", { widgets_url: { value: "https://acme-learning-1-widgets.web.app" } }));
+    await assert.rejects(w.release(), /names widgets "https:\/\/novatrail-test-0-widgets\.web\.app", not the widgets' site's address, https:\/\/acme-learning-1-widgets\.web\.app: the output widgets_url/);
+    assert.equal(hosting.calls.length, 0, "nothing is asked of Hosting");
+  });
+  await t.test("outputs that name no widgets' site", async () => {
+    const w = world();
+    fs.writeFileSync(w.outputsFile, outputsOf("novatrail-test-0", "https://novatrail-test-0.web.app", { widgets_url: undefined }));
+    await assert.rejects(w.release(), /the configuration's outputs name no widgets_url/);
     assert.equal(hosting.calls.length, 0, "nothing is asked of Hosting");
   });
   await t.test("outputs that name no api_origin", async () => {
@@ -463,7 +421,8 @@ test("the command line says how it is used, and refuses with no token before any
 test("a copy's release goes to the copy's site, every call of it", async () => {
   const w = world();
   hosting.site = "acme-learning-1";
-  fs.writeFileSync(w.outputsFile, outputsOf("acme-learning-1", "https://acme-learning-1.web.app"));
+  // The widgets' site is the one deployment.json names: no call of app's release goes to it.
+  fs.writeFileSync(w.outputsFile, outputsOf("acme-learning-1", "https://acme-learning-1.web.app", { widgets_url: { value: deployment.widgets } }));
   await w.release();
   assert.match(hosting.released.versionName, /^sites\/acme-learning-1\/versions\/v\d+$/);
   assert.ok(hosting.calls.length > 5, "the release went through");

@@ -7,8 +7,8 @@
 //   node tools/deploy/target.mjs environments <name>...
 //
 // target prints, one `key=value` a line for $GITHUB_OUTPUT, whether the run delivers and which parts
-// of the list it delivers: `deliver`, `commit`, `image`, `api`, `facts`, `app`, each part true or
-// false. It delivers only while main still stands on <commit>, and only once the project is set up:
+// of the list it delivers: `deliver`, `commit`, `image`, `api`, `facts`, `app`, `widgets`, each
+// part true or false. It delivers only while main still stands on <commit>, and only once the project is set up:
 // tofu/ci.env, tofu/production.auto.tfvars and tofu/backend.hcl at <commit>. The parts are
 // the list's blocks that changed against the commit of the last run of the workflow that delivered:
 // pushed to main, green, and its job Configuration through — a run that delivered nothing, because
@@ -23,11 +23,15 @@
 // does what else api's revision runs with but its image: the list's rung, and the values of
 // tofu/production.auto.tfvars that tell it the rung, the mode of reading, the catalog's list and the
 // key's version. The apply makes a revision of them that takes no traffic, and only a new revision
-// brings them to it.
+// brings them to it. The part widgets is the bundles of the release of modules that api's release
+// pins, on the widgets' site: it goes whenever api or app does — a new api may pin new packages, and
+// a new app's deployment.json names the site it frames them from —, before api's revision, with or
+// without api's jobs or service, which the site does not need.
 //
-// A run started by hand delivers the parts it names, among image, api, facts and app, and none when
-// it names none: --by-hand=<parts>, apart by commas, or, in the workflow, GITHUB_EVENT_NAME
-// workflow_dispatch with INPUT_IMAGE, INPUT_API, INPUT_FACTS and INPUT_APP true or false. Such a run
+// A run started by hand delivers the parts it names, among image, api, facts, app and widgets —
+// widgets too whenever it names api or app, by the rule above —, and none when it names none: --by-hand=<parts>, apart by commas, or, in the workflow,
+// GITHUB_EVENT_NAME workflow_dispatch with INPUT_IMAGE, INPUT_API, INPUT_FACTS, INPUT_APP and
+// INPUT_WIDGETS true or false. Such a run
 // is not a base: one that delivered app alone would hide a change of api it left behind, and a part
 // it did deliver is delivered again by the next push, which is safe.
 //
@@ -56,7 +60,7 @@ export class Refusal extends Error {}
 // git by its absolute path, the runner's or the devcontainer's: no folder on PATH decides it.
 const GIT = ["/usr/bin/git", "/usr/local/bin/git", "/bin/git"].find((program) => fs.existsSync(program)) ?? "/usr/bin/git";
 
-const PARTS = ["image", "api", "facts", "app"];
+const PARTS = ["image", "api", "facts", "app", "widgets"];
 const SETUP = ["tofu/ci.env", "tofu/production.auto.tfvars", "tofu/backend.hcl"];
 const LIST = "deploy/production.json";
 const FACTS = "deploy/production/facts.json";
@@ -206,18 +210,19 @@ function partsByHand(text) {
 // What the run delivers. `tip` and `base` are what tipOfMain and lastDelivered give; `byHand` the
 // parts a run started by hand names, or null.
 export function decide({ dir, commit, tip, base, byHand = null }) {
-  const no = { deliver: false, commit, image: false, api: false, facts: false, app: false };
+  const no = { deliver: false, commit, image: false, api: false, facts: false, app: false, widgets: false };
   if (tip !== commit) return { ...no, lines: [`main stands on ${tip.slice(0, 12)} now, not on ${commit.slice(0, 12)}: its own run delivers it, and this one would roll it back`] };
   const missing = SETUP.filter((file) => !has(dir, commit, file));
   if (missing.length) return { ...no, lines: [`the project is not set up yet: ${missing.join(", ")} not at ${commit.slice(0, 12)}`] };
 
   if (byHand !== null) {
     const parts = partsByHand(byHand);
+    if (parts.has("api") || parts.has("app")) parts.add("widgets");
     return { deliver: true, commit, ...Object.fromEntries(PARTS.map((part) => [part, parts.has(part)])), lines: [`started by hand: the configuration, and ${parts.size ? [...parts].join(", ") : "no part of the list"}`] };
   }
 
   const list = jsonAt(dir, commit, LIST);
-  if (!list) return { deliver: true, commit, image: false, api: false, facts: false, app: false, lines: [`no ${LIST} at ${commit.slice(0, 12)}: the configuration alone`] };
+  if (!list) return { deliver: true, commit, image: false, api: false, facts: false, app: false, widgets: false, lines: [`no ${LIST} at ${commit.slice(0, 12)}: the configuration alone`] };
 
   const known = base && git(dir, ["cat-file", "-e", `${base}^{commit}`], { allowFailure: true }).status === 0 ? base : null;
   const lines = [];
@@ -244,11 +249,12 @@ export function decide({ dir, commit, tip, base, byHand = null }) {
   const app = serving && (changed.app || servingNew);
   if (changed.app && !serving) lines.push(`${TFVARS} does not set api_serving = true yet, so api has no service for app to call: app waits for the run that sets it`);
   if (app && !changed.app) lines.push(`${TFVARS} sets api_serving = true since the last run that delivered: app, which waited for the service`);
+  const widgets = changed.api || changed.app;
   if ((changed.api || changed.facts) && !hasImage(dir, commit)) {
     lines.push(`${TFVARS} names no api_image yet, so api has no jobs: its image alone; name the digest it prints in api_image, then run api by hand`);
-    return { deliver: true, commit, image: changed.api, api: false, facts: false, app, lines };
+    return { deliver: true, commit, image: changed.api, api: false, facts: false, app, widgets, lines };
   }
-  return { deliver: true, commit, image: false, ...changed, app, lines };
+  return { deliver: true, commit, image: false, ...changed, app, widgets, lines };
 }
 
 // tofu/ci.env: the two lines bootstrap.sh prints, neither of them a secret, and nothing else.

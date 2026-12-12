@@ -4,7 +4,7 @@
 // rollout is a reader, as app is: it accepts the file so before it writes it. spec's vectors of
 // reading hold this to the text (test/reading.test.mjs).
 
-export const RULES = ["deployment.api-origin", "deployment.loopback"];
+export const RULES = ["deployment.api-origin", "deployment.widgets-origin", "deployment.loopback", "deployment.widgets-loopback", "deployment.widgets-apart"];
 
 // The loopback hosts, as spec's deployment/README.md defines them: these three, written so, and
 // nothing else — not another address of 127.0.0.0/8, nor a name under localhost.
@@ -16,13 +16,18 @@ export const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 export function readingOf(validate, origin, file) {
   if (originOf(origin) !== origin) throw new Error(`${JSON.stringify(origin)} is not an origin as the URL Standard serializes it`);
   if (!validate(file)) return { refused_by: "schema", fields: fieldsOf(validate.errors) };
-  const rule = brokenRule(origin, file.api);
-  return rule ? { refused_by: rule, fields: ["api"] } : {};
+  const broken = brokenRule(origin, file);
+  return broken ? { refused_by: broken.rule, fields: [broken.field] } : {};
 }
 
-function brokenRule(origin, api) {
-  if (originOf(api) !== api) return "deployment.api-origin";
-  if (api.startsWith("http:") && !LOOPBACK.has(new URL(origin).hostname)) return "deployment.loopback";
+// The first rule the file breaks, in the order of the text's table, with the one field it names.
+function brokenRule(origin, { api, widgets }) {
+  const loopback = LOOPBACK.has(new URL(origin).hostname);
+  if (originOf(api) !== api) return { rule: "deployment.api-origin", field: "api" };
+  if (originOf(widgets) !== widgets) return { rule: "deployment.widgets-origin", field: "widgets" };
+  if (api.startsWith("http:") && !loopback) return { rule: "deployment.loopback", field: "api" };
+  if (widgets.startsWith("http:") && !loopback) return { rule: "deployment.widgets-loopback", field: "widgets" };
+  if (widgets === origin || widgets === api) return { rule: "deployment.widgets-apart", field: "widgets" };
   return null;
 }
 

@@ -1,6 +1,7 @@
 {
-  "format": 1,
+  "format": 2,
   "api": "https://api-306463944576.us-east4.run.app",
+  "widgets": "https://novatrail-widgets.web.app",
   "signIn": {
     "service": "firebase",
     "apiKey": "AIzaSyCYn9HFnIukakJ1Hys4qdh3QwP191Z8iv8",

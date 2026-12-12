@@ -76,8 +76,8 @@ run "a_copy_signs_in_and_publishes_under_its_own_names" {
   command = apply
 
   assert {
-    condition     = google_firebase_hosting_site.app.site_id == "acme-learning-1" && toset(google_identity_platform_config.this.authorized_domains) == toset(["acme-learning-1.firebaseapp.com", "acme-learning-1.web.app"])
-    error_message = "The copy's site is named after its project, and its sign-in admits its own two domains alone."
+    condition     = google_firebase_hosting_site.app.site_id == "acme-learning-1" && google_firebase_hosting_site.widgets.site_id == "acme-learning-1-widgets" && toset(google_identity_platform_config.this.authorized_domains) == toset(["acme-learning-1.firebaseapp.com", "acme-learning-1.web.app"])
+    error_message = "The copy's sites are named after its project, and its sign-in admits app's own two domains alone, not the widgets'."
   }
 
   assert {
@@ -98,7 +98,7 @@ run "a_copy_signs_in_and_publishes_under_its_own_names" {
   }
 
   assert {
-    condition     = output.project_id == "acme-learning-1" && output.region == "europe-west3" && output.hosting_site == "acme-learning-1" && output.app_sign_in.projectId == "acme-learning-1"
+    condition     = output.project_id == "acme-learning-1" && output.region == "europe-west3" && output.hosting_site == "acme-learning-1" && output.widgets_site == "acme-learning-1-widgets" && output.app_sign_in.projectId == "acme-learning-1"
     error_message = "The outputs a deployment reads name the copy's project, region and site. The addresses the provider computes from them are not checked here: mock providers make them up."
   }
 }
@@ -143,6 +143,7 @@ run "nothing_of_the_platform_reaches_a_copy" {
       jsonencode(google_cloud_run_v2_job.api),
       jsonencode(google_cloud_scheduler_job.api),
       jsonencode(google_firebase_hosting_site.app),
+      jsonencode(google_firebase_hosting_site.widgets),
       jsonencode(google_identity_platform_config.this),
       jsonencode(google_service_account_iam_member.deployer_from_github),
       jsonencode(google_service_account_iam_member.hosting_from_github),
@@ -175,7 +176,7 @@ run "nothing_of_the_platform_reaches_a_copy" {
       jsonencode(google_secret_manager_secret_iam_member.eval_reads),
       jsonencode(data.google_project.this),
       jsonencode(data.google_firebase_web_app_config.app),
-      jsonencode([output.project_id, output.region, output.hosting_site, output.hosting_url, output.app_sign_in, output.api_jobs, output.api_service_name, output.api_service_url, output.api_service_account, output.deploy_service_account, output.hosting_service_account, output.image_repository, output.log_bucket, output.admission_facts_secret, output.admission_facts_file, output.deploy_environment, output.hosting_environment, output.eval_access, output.api_origin]),
+      jsonencode([output.project_id, output.region, output.hosting_site, output.hosting_url, output.widgets_site, output.widgets_url, output.app_sign_in, output.api_jobs, output.api_service_name, output.api_service_url, output.api_service_account, output.deploy_service_account, output.hosting_service_account, output.image_repository, output.log_bucket, output.admission_facts_secret, output.admission_facts_file, output.deploy_environment, output.hosting_environment, output.eval_access, output.api_origin]),
       ] : alltrue([for platform in ["novatrail", "us-east4", "344507087", "altnovatrail", "1425816333", "infra-github"] : !strcontains(text, platform)])
     ])
     error_message = "A resource of the copy carries the platform's name, region or numbers."
