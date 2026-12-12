@@ -103,13 +103,13 @@ test("no run has delivered yet: every part of the list", () => {
 test("the catalog's list over lines is read whole, and its comments and spaces are not values", async (t) => {
   const over = (...ids) => `${tfvars}api_catalog_modules = [\n${ids.map((id) => `  "${id}",\n`).join("")}]\n`;
   const cases = [
-    ["a module put in", over("novatrail/olympiad-math", "novatrail/check-board"), true],
-    ["a comment and spaces alone", over("novatrail/olympiad-math").replace('"novatrail/olympiad-math",', '"novatrail/olympiad-math" ,  # the math'), false],
+    ["a module put in", over("novatrail/olympiad-tasks-1", "novatrail/check-board"), true],
+    ["a comment and spaces alone", over("novatrail/olympiad-tasks-1").replace('"novatrail/olympiad-tasks-1",', '"novatrail/olympiad-tasks-1" ,  # the math'), false],
   ];
   for (const [name, values, moves] of cases) {
     await t.test(name, () => {
       const r = repository();
-      const delivered = r.commit({ ...setUp, "tofu/production.auto.tfvars": over("novatrail/olympiad-math"), "deploy/production.json": list(), "deploy/production/facts.json": facts });
+      const delivered = r.commit({ ...setUp, "tofu/production.auto.tfvars": over("novatrail/olympiad-tasks-1"), "deploy/production.json": list(), "deploy/production/facts.json": facts });
       const d = decideAt(r, r.commit({ "tofu/production.auto.tfvars": values }), delivered);
       assert.equal(d.facts, moves, d.lines.join("\n"));
     });

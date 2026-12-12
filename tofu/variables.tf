@@ -376,7 +376,7 @@ variable "api_catalog_modules" {
 
   validation {
     condition     = alltrue([for id in var.api_catalog_modules : can(regex("^[a-z][a-z0-9]*(-[a-z0-9]+)*/[a-z][a-z0-9]*(-[a-z0-9]+)*$", id)) && length(id) <= 128 && !can(regex("(^|/)(con|prn|aux|nul|com[1-9]|lpt[1-9])(/|$)", id))]) && length(distinct(var.api_catalog_modules)) == length(var.api_catalog_modules)
-    error_message = "api_catalog_modules lists module IDs, each a module ID of spec's format, such as novatrail/olympiad-math, none twice."
+    error_message = "api_catalog_modules lists module IDs, each a module ID of spec's format, such as novatrail/olympiad-tasks-1, none twice."
   }
 }
 
