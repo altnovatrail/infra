@@ -106,7 +106,7 @@ export async function modulesPin(tag, { pins, apiFiles = API_FILES } = {}) {
   } catch (error) {
     throw new Refusal(`modules.json of api ${tag} is not JSON: ${error.message}`);
   }
-  const keys = pin && typeof pin === "object" && !Array.isArray(pin) ? Object.keys(pin).sort() : [];
+  const keys = pin && typeof pin === "object" && !Array.isArray(pin) ? Object.keys(pin).sort((a, b) => a.localeCompare(b)) : [];
   if (keys.join() !== "index,release" || !TAG.test(pin.release) || !DIGEST.test(pin.index)) {
     throw new Refusal(`modules.json of api ${tag} is not a release of modules and the digest of its index: ${text.trim().slice(0, 200)}`);
   }
