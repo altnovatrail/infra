@@ -6,10 +6,13 @@
 #            that delivered (tools/deploy/target.mjs);
 #   config   applies the configuration as infra-config, in the environment production-config, and
 #            hands its outputs on;
+#   widgets  the bundles of the release of modules that the list's api pins, on the widgets' site,
+#            as hosting-publish, in the environment the configuration names for it,
+#            production-hosting by default: before api's revision, which may serve new packages;
 #   api      api's image, release or facts as api-deploy, in the environment the configuration
-#            names for it, production by default;
-#   app      app's build as hosting-publish, in the environment the configuration names for it,
-#            production-hosting by default, once api is through.
+#            names for it, production by default, once the widgets are through;
+#   app      app's build as hosting-publish, in the environment of widgets, once api and the
+#            widgets are through.
 #
 # Each job signs in to Google through the federated pool, as the identity its environment alone may
 # borrow; none of the environments asks for an approval, the review of the pull request is the
@@ -54,6 +57,10 @@ on:
         description: "app's build by the list on Hosting"
         type: boolean
         default: false
+      widgets:
+        description: "the bundles of the modules the list's api pins, on the widgets' site"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -79,6 +86,7 @@ jobs:
       api: ${{ steps.target.outputs.api }}
       facts: ${{ steps.target.outputs.facts }}
       app: ${{ steps.target.outputs.app }}
+      widgets: ${{ steps.target.outputs.widgets }}
     steps:
       # The whole history, so that the list of the last run that delivered is there to compare.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -99,6 +107,7 @@ jobs:
           INPUT_API: ${{ inputs.api }}
           INPUT_FACTS: ${{ inputs.facts }}
           INPUT_APP: ${{ inputs.app }}
+          INPUT_WIDGETS: ${{ inputs.widgets }}
         run: just ci-deploy-target "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Nothing to deliver
@@ -174,10 +183,57 @@ jobs:
           overwrite: true
           retention-days: 30
 
+  widgets:
+    name: widgets
+    needs: [target, config]
+    if: needs.target.outputs.widgets == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: ${{ needs.config.outputs.hosting_environment }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.target.outputs.commit }}
+          submodules: true
+          persist-credentials: false
+
+      - uses: ./.github/actions/tools
+        with:
+          tools: node just gcloud
+
+      - name: Whether main still stands on the commit
+        if: github.run_attempt != '1'
+        env:
+          COMMIT: ${{ needs.target.outputs.commit }}
+        run: just ci-deploy-current "$COMMIT"
+
+      - name: The identity
+        id: identity
+        run: just ci-deploy-identity >> "$GITHUB_OUTPUT"
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ steps.identity.outputs.provider }}
+          service_account: ${{ needs.config.outputs.hosting_service_account }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: outputs.json
+          path: ${{ runner.temp }}
+
+      - name: Deploy
+        run: just deploy-widgets "$RUNNER_TEMP/outputs.json"
+
   api:
     name: api
-    needs: [target, config]
-    if: needs.target.outputs.image == 'true' || needs.target.outputs.api == 'true' || needs.target.outputs.facts == 'true'
+    needs: [target, config, widgets]
+    if: >-
+      !cancelled() && needs.config.result == 'success' &&
+      (needs.widgets.result == 'success' || needs.widgets.result == 'skipped') &&
+      (needs.target.outputs.image == 'true' || needs.target.outputs.api == 'true' || needs.target.outputs.facts == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: ${{ needs.config.outputs.deploy_environment }}
@@ -231,9 +287,10 @@ jobs:
 
   app:
     name: app
-    needs: [target, config, api]
+    needs: [target, config, widgets, api]
     if: >-
       !cancelled() && needs.config.result == 'success' && needs.target.outputs.app == 'true' &&
+      (needs.widgets.result == 'success' || needs.widgets.result == 'skipped') &&
       (needs.api.result == 'success' || needs.api.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 30

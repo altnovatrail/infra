@@ -26,14 +26,15 @@ const hash = (bytes) => crypto.createHash("sha256").update(bytes).digest("hex");
 // The build's schema of /deployment.json, synthetic: what the check reads from the archive.
 const deploymentSchema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
-  $id: "https://altnovatrail.github.io/spec/deployment/1/deployment.schema.json",
+  $id: "https://altnovatrail.github.io/spec/deployment/2/deployment.schema.json",
   type: "object",
   properties: {
-    format: { const: 1 },
+    format: { const: 2 },
     api: { type: "string", pattern: "^https://" },
+    widgets: { type: "string", pattern: "^https://" },
     signIn: { type: "object" },
   },
-  required: ["format", "api", "signIn"],
+  required: ["format", "api", "widgets", "signIn"],
   unevaluatedProperties: false,
 };
 
@@ -46,11 +47,12 @@ const tofuFiles = {
   "variables.tf": 'variable "region" {\n  type = string\n}\n\nvariable "api_service_name" {\n  description = "api\'s service."\n  type        = string\n  default     = "api"\n  nullable    = false\n}\n\nvariable "api_admission_rung" {\n  type     = string\n  default  = "full"\n  nullable = false\n}\n',
 };
 
-// /deployment.json, synthetic, of spec's deployment configuration 1, its api at the address of the
-// service of those files.
+// /deployment.json, synthetic, of spec's deployment configuration 2, its api at the address of the
+// service of those files and its widgets at the widgets' site of their project.
 const deployment = {
-  format: 1,
+  format: 2,
   api: "https://api-123456789012.us-east4.run.app",
+  widgets: "https://novatrail-test-0-widgets.web.app",
   signIn: { service: "firebase", apiKey: "synthetic-key", authDomain: "novatrail-test-0.firebaseapp.com", projectId: "novatrail-test-0", appId: "1:2:web:3" },
 };
 
@@ -61,8 +63,8 @@ const withDeployment = (value) => (l, w) => {
   l.app.deployment.sha256 = hash(text);
 };
 
-// The build's table of the CSP header, synthetic, with the place deployment.json fills.
-const cspTable = { "default-src": "'none'", "script-src": "'self'", "connect-src": "'self' {api}" };
+// The build's table of the CSP header, synthetic, with the places deployment.json fills.
+const cspTable = { "default-src": "'none'", "script-src": "'self'", "connect-src": "'self' {api}", "frame-src": "https://{authDomain} {widgets}" };
 
 // A git repository with deploy/ and a folder of releases for each, the list on main at baseTag
 // (or none), and the working tree's list at tag. `build` changes the build's folder before it is
@@ -173,9 +175,10 @@ test("a list that holds passes every check", async () => {
     "app v0.3.0: app_v0.3.0.tar.gz is verified, of the sha256 named",
     "production/deployment.json is of the sha256 named",
     "app v0.3.0: app_v0.3.0.tar.gz holds a build to release",
-    "production/deployment.json is accepted by spec's reading of the deployment configuration 1",
+    "production/deployment.json is accepted by spec's reading of the deployment configuration 2",
     "production/deployment.json names api at its service's address, https://api-123456789012.us-east4.run.app",
-    "app v0.3.0 reads the deployment configuration 1, spec's at the submodule's tag",
+    "production/deployment.json names widgets at its site's address, https://novatrail-test-0-widgets.web.app",
+    "app v0.3.0 reads the deployment configuration 2, spec's at the submodule's tag",
     "production/deployment.json holds to its build's deployment.schema.json",
     "the build's csp.json makes the CSP header of production/deployment.json",
     "facts of spec's admission table",
@@ -203,7 +206,7 @@ test("a base with no list, or no base named, holds the tag to nothing", async ()
 
 test("api's service's address takes the name the values give over the default", async () => {
   const r = await world({
-    tofu: { "production.auto.tfvars": 'region = "us-east4"\napi_service_name = "learn"\n' },
+    tofu: { "production.auto.tfvars": 'project_id = "novatrail-test-0"\nregion = "us-east4"\napi_service_name = "learn"\n' },
     edit: withDeployment({ ...deployment, api: "https://learn-123456789012.us-east4.run.app" }),
   }).check();
   assert.ok(r.ok, r.output);
@@ -212,7 +215,7 @@ test("api's service's address takes the name the values give over the default", 
 
 test("the rung author passes where the values tell api author", async () => {
   const r = await world({
-    tofu: { "production.auto.tfvars": 'region = "us-east4"\napi_admission_rung = "author"\n' },
+    tofu: { "production.auto.tfvars": 'project_id = "novatrail-test-0"\nregion = "us-east4"\napi_admission_rung = "author"\n' },
     edit: (l) => (l.admission.rung = "author"),
   }).check();
   assert.ok(r.ok, r.output);
@@ -242,7 +245,7 @@ test("facts refused by the table are not held to the rung", async () => {
 });
 
 test("a region inside the value of another variable is not the service's", async () => {
-  const r = await world({ tofu: { "production.auto.tfvars": 'labels = {\n  region = "us-west1"\n}\nregion = "us-east4"\n' } }).check();
+  const r = await world({ tofu: { "production.auto.tfvars": 'project_id = "novatrail-test-0"\nlabels = {\n  region = "us-west1"\n}\nregion = "us-east4"\n' } }).check();
   assert.ok(r.ok, r.output);
   assert.match(r.stdout, /names api at its service's address, https:\/\/api-123456789012\.us-east4\.run\.app/);
 });
@@ -253,6 +256,7 @@ test("out of a git repository, api is not compared, and the check that needs no 
   const r = await w.check({ base: null });
   assert.ok(r.ok, r.output);
   assert.match(r.stdout, /api in production\/deployment\.json is not compared with its service's address: .* is not in a git repository/);
+  assert.match(r.stdout, /widgets in production\/deployment\.json is not compared with its site's address: .* is not in a git repository/);
   assert.match(r.stdout, /the rung full is not compared with the configuration's: .* is not in a git repository/);
 });
 
@@ -260,6 +264,17 @@ test("with no tofu/ci.env, api is not compared with an address no project gives"
   const r = await world({ tofu: { "ci.env": null } }).check();
   assert.ok(r.ok, r.output);
   assert.match(r.stdout, /api in production\/deployment\.json is not compared with its service's address: the repository has no tofu\/ci\.env/);
+  assert.match(r.stdout, /widgets in production\/deployment\.json is not compared with its site's address: the repository has no tofu\/ci\.env/);
+});
+
+test("with no deployment.json, neither api nor widgets is compared with its address", async () => {
+  const w = world();
+  fs.rmSync(path.join(w.deploy, "production", "deployment.json"));
+  const r = await w.check();
+  assert.ok(!r.ok, r.output);
+  assert.match(r.stderr, /production\/deployment\.json is not there/);
+  assert.match(r.stdout, /api in production\/deployment\.json is not compared with its service's address: the file was not read/);
+  assert.match(r.stdout, /widgets in production\/deployment\.json is not compared with its site's address: the file was not read/);
 });
 
 test("the service's name and region are read from the lines that set them, and nothing else", () => {
@@ -320,23 +335,30 @@ test("refusals, each on its own", async (t) => {
     ["a file the release does not hold", { edit: (l, w) => fs.rmSync(path.join(w.releases, "api", "v0.2.0", "Dockerfile.sigstore.json")) }, undefined, /the release v0\.2\.0 of api holds no Dockerfile\.sigstore\.json/],
     ["a deployment.json of another sha256", { edit: (l) => (l.app.deployment.sha256 = "1".repeat(64)) }, undefined, /production\/deployment\.json has sha256 [0-9a-f]{64}, and the list names 1{64}/],
     ["a deployment.json larger than app reads", { edit: (l, w) => {
-      const text = JSON.stringify({ format: 1, api: `https://${"a".repeat(17000)}.example` });
+      const text = JSON.stringify({ ...deployment, api: `https://${"a".repeat(17000)}.example` });
       fs.writeFileSync(path.join(w.deploy, "production", "deployment.json"), text);
       l.app.deployment.sha256 = hash(text);
     } }, undefined, /production\/deployment\.json is larger than the 16384 bytes app reads/],
     ["a deployment.json its build's schema refuses", { schema: { ...deploymentSchema, properties: { ...deploymentSchema.properties, api: { type: "string", pattern: "^http://" } } } }, undefined, /does not hold to the build's deployment\.schema\.json: \/api must match pattern/],
-    ["a deployment.json its build's schema takes and spec's refuses", { edit: withDeployment({ ...deployment, signIn: { ...deployment.signIn, measurementId: "G-SYNTHETIC" } }) }, undefined, /production\/deployment\.json is refused by spec's deployment configuration 1, at signIn\.measurementId, by the schema/],
-    ["an api not written as its origin", { edit: withDeployment({ ...deployment, api: "https://api-example.a.run.app:443" }) }, undefined, /refused by spec's deployment configuration 1, at api, by the rule deployment\.api-origin/],
-    ["an api in clear text, with app on no loopback host", { edit: withDeployment({ ...deployment, api: "http://localhost:8080" }) }, undefined, /refused by spec's deployment configuration 1, at api, by the rule deployment\.loopback/],
+    ["a deployment.json its build's schema takes and spec's refuses", { edit: withDeployment({ ...deployment, signIn: { ...deployment.signIn, measurementId: "G-SYNTHETIC" } }) }, undefined, /production\/deployment\.json is refused by spec's deployment configuration 2, at signIn\.measurementId, by the schema/],
+    ["an api not written as its origin", { edit: withDeployment({ ...deployment, api: "https://api-example.a.run.app:443" }) }, undefined, /refused by spec's deployment configuration 2, at api, by the rule deployment\.api-origin/],
+    ["an api in clear text, with app on no loopback host", { edit: withDeployment({ ...deployment, api: "http://localhost:8080" }) }, undefined, /refused by spec's deployment configuration 2, at api, by the rule deployment\.loopback/],
     ["an api of another project", { edit: withDeployment({ ...deployment, api: "https://api-999999999999.us-east4.run.app" }) }, undefined, /names api "https:\/\/api-999999999999\.us-east4\.run\.app", not its service's address, https:\/\/api-123456789012\.us-east4\.run\.app: the output api_origin/],
     ["an api of another region", { edit: withDeployment({ ...deployment, api: "https://api-123456789012.us-central1.run.app" }) }, undefined, /names api "https:\/\/api-123456789012\.us-central1\.run\.app", not its service's address/],
-    ["an api of the default name, where the values name the service another", { tofu: { "production.auto.tfvars": 'region = "us-east4"\napi_service_name = "learn" # the service\n' } }, undefined, /not its service's address, https:\/\/learn-123456789012\.us-east4\.run\.app/],
+    ["an api of the default name, where the values name the service another", { tofu: { "production.auto.tfvars": 'project_id = "novatrail-test-0"\nregion = "us-east4"\napi_service_name = "learn" # the service\n' } }, undefined, /not its service's address, https:\/\/learn-123456789012\.us-east4\.run\.app/],
     ["a ci.env with no provider", { tofu: { "ci.env": "GCP_CONFIG_SERVICE_ACCOUNT=infra-config@novatrail-test-0.iam.gserviceaccount.com\n" } }, undefined, /tofu\/ci\.env names no provider of a federated pool/],
     ["a ci.env with a provider of no project's number", { tofu: { "ci.env": "GCP_WORKLOAD_IDENTITY_PROVIDER=projects/novatrail/locations/global/workloadIdentityPools/infra-github/providers/github\n" } }, undefined, /tofu\/ci\.env names no provider of a federated pool/],
     ["a ci.env that names its provider twice", { tofu: { "ci.env": `${tofuFiles["ci.env"]}GCP_WORKLOAD_IDENTITY_PROVIDER=projects/999999999999/locations/global/workloadIdentityPools/infra-github/providers/github\n` } }, undefined, /tofu\/ci\.env holds "GCP_WORKLOAD_IDENTITY_PROVIDER=projects\/999999999999\/[^"]*", not one line of KEY=value of its own/],
     ["values with no region", { tofu: { "production.auto.tfvars": 'project_id = "novatrail-test-0"\n' } }, undefined, /tofu\/production\.auto\.tfvars names no region/],
     ["no name of the service, in the values or as a default", { tofu: { "variables.tf": 'variable "api_service_name" {\n  type = string\n}\n' } }, undefined, /nor the default in tofu\/variables\.tf names api_service_name/],
-    ["a build of another version of the deployment configuration", { schema: { ...deploymentSchema, $id: "https://altnovatrail.github.io/spec/deployment/2/deployment.schema.json" } }, undefined, /the build reads the deployment configuration 2, and spec at the submodule's tag is of 1: infra moves to a tag of spec of version 2 first/],
+    ["a build of another version of the deployment configuration", { schema: { ...deploymentSchema, $id: "https://altnovatrail.github.io/spec/deployment/3/deployment.schema.json" } }, undefined, /the build reads the deployment configuration 3, and spec at the submodule's tag is of 2: infra moves to a tag of spec of version 3 first/],
+    ["a build of the version before, which names no widgets' domain", { schema: { ...deploymentSchema, $id: "https://altnovatrail.github.io/spec/deployment/1/deployment.schema.json" } }, undefined, /the build reads the deployment configuration 1, older than 2, spec's at the submodule's tag/],
+    ["a deployment.json of the version before, with no widgets", { edit: withDeployment({ ...deployment, format: 1, widgets: undefined }) }, undefined, /refused by spec's deployment configuration 2, at format, widgets, by the schema/],
+    ["widgets not written as its origin", { edit: withDeployment({ ...deployment, widgets: "https://novatrail-test-0-widgets.web.app:443" }) }, undefined, /refused by spec's deployment configuration 2, at widgets, by the rule deployment\.widgets-origin/],
+    ["widgets in clear text, with app on no loopback host", { edit: withDeployment({ ...deployment, widgets: "http://localhost:5174" }) }, undefined, /refused by spec's deployment configuration 2, at widgets, by the rule deployment\.widgets-loopback/],
+    ["widgets at api's origin", { edit: withDeployment({ ...deployment, widgets: deployment.api }) }, undefined, /refused by spec's deployment configuration 2, at widgets, by the rule deployment\.widgets-apart/],
+    ["widgets of another project", { edit: withDeployment({ ...deployment, widgets: "https://acme-learning-1-widgets.web.app" }) }, undefined, /names widgets "https:\/\/acme-learning-1-widgets\.web\.app", not its site's address, https:\/\/novatrail-test-0-widgets\.web\.app: the output widgets_url/],
+    ["values with no project_id", { tofu: { "production.auto.tfvars": 'region = "us-east4"\n' } }, undefined, /tofu\/production\.auto\.tfvars names no project_id, and the address of the widgets' site is not known/],
     ["a build's schema that names no version", { schema: { ...deploymentSchema, $id: undefined } }, undefined, /the build's deployment\.schema\.json names no version of spec's deployment configuration: its \$id is null/],
     ["a build with no schema", { schema: null }, undefined, /holds no deployment\.schema\.json at its root/],
     ["a build's schema of another dialect", { schema: { ...deploymentSchema, $schema: "http://json-schema.org/draft-07/schema#" } }, undefined, /is not of JSON Schema 2020-12/],
@@ -347,15 +369,15 @@ test("refusals, each on its own", async (t) => {
     ["a build with a deployment.json of its own", { build: (b) => fs.writeFileSync(path.join(b, "deployment.json"), "{}") }, undefined, /holds a deployment\.json of its own/],
     ["a build with a link", { build: (b) => fs.symlinkSync("/etc/passwd", path.join(b, "assets", "passwd")) }, undefined, /holds \.\/assets\/passwd, which is neither a file nor a folder/],
     ["a csp.json not of its shape", { csp: ["default-src 'none'"] }, undefined, /csp\.json is not a table of directives/],
-    ["a csp.json with a place deployment.json does not fill", { csp: { ...cspTable, "img-src": "{images}" } }, undefined, /the place \{images\} in img-src, and only \{api\} and \{authDomain\} are filled/],
+    ["a csp.json with a place deployment.json does not fill", { csp: { ...cspTable, "img-src": "{images}" } }, undefined, /the place \{images\} in img-src, and only \{api\}, \{authDomain\} and \{widgets\} are filled/],
     ["a csp.json that would end its directive", { csp: { ...cspTable, "script-src": "'self'; script-src *" } }, undefined, /is not its sources as one string/],
     ["a csp.json framed by others", { csp: { ...cspTable, "frame-ancestors": "*" } }, undefined, /frame-ancestors \*, and app is framed by nobody/],
     ["a fact spec's table does not know", { edit: (l, w) => fs.writeFileSync(path.join(w.deploy, "production", "facts.json"), JSON.stringify({ openai: { signed_by_hand: ["adult"] } })) }, undefined, /names what spec's admission table does not: the fact signed_by_hand of openai/],
     ["a provider spec's table does not know", { edit: (l, w) => fs.writeFileSync(path.join(w.deploy, "production", "facts.json"), JSON.stringify({ acme: { data_processing_agreement: ["adult"] } })) }, undefined, /the provider acme/],
     ["facts not of their form", { edit: (l, w) => fs.writeFileSync(path.join(w.deploy, "production", "facts.json"), JSON.stringify({ openai: { data_processing_agreement: ["grown_up"] } })) }, undefined, /is not facts a deployment declares/],
     ["the rung author, where the configuration tells api full", { edit: (l) => (l.admission.rung = "author") }, undefined, /the rung is author, and the configuration tells api full/],
-    ["the rung full, where the values tell api author", { tofu: { "production.auto.tfvars": 'region = "us-east4"\napi_admission_rung = "author"\n' } }, undefined, /the rung is full, and the configuration tells api author/],
-    ["facts for a child at the rung author", { tofu: { "production.auto.tfvars": 'region = "us-east4"\napi_admission_rung = "author"\n' }, edit: (l, w) => { l.admission.rung = "author"; fs.writeFileSync(path.join(w.deploy, "production", "facts.json"), JSON.stringify({ openai: { data_processing_agreement: ["adult", "under_13"] } })); } }, undefined, /names under_13, a category under 18, and the rung is author/],
+    ["the rung full, where the values tell api author", { tofu: { "production.auto.tfvars": 'project_id = "novatrail-test-0"\nregion = "us-east4"\napi_admission_rung = "author"\n' } }, undefined, /the rung is full, and the configuration tells api author/],
+    ["facts for a child at the rung author", { tofu: { "production.auto.tfvars": 'project_id = "novatrail-test-0"\nregion = "us-east4"\napi_admission_rung = "author"\n' }, edit: (l, w) => { l.admission.rung = "author"; fs.writeFileSync(path.join(w.deploy, "production", "facts.json"), JSON.stringify({ openai: { data_processing_agreement: ["adult", "under_13"] } })); } }, undefined, /names under_13, a category under 18, and the rung is author/],
     ["no rung in the values or as a default", { tofu: { "variables.tf": 'variable "api_service_name" {\n  default = "api"\n}\n' } }, undefined, /nor the default in tofu\/variables\.tf names api_admission_rung/],
     ["api lower than on the base", { tag: "v0.1.9", baseTag: "v0.2.0" }, undefined, /api v0\.1\.9 is lower than v0\.2\.0, the list's at main/],
     ["api lower by its minor, though higher by its patch", { tag: "v0.1.10", baseTag: "v0.2.0" }, undefined, /api v0\.1\.10 is lower than v0\.2\.0/],
@@ -402,7 +424,7 @@ test("a refused file hides no other check: each file and the deployment.json are
   assert.match(archive.stdout, /is not checked against its build's schema: app_v0\.3\.0\.tar\.gz was refused/);
   assert.match(archive.stdout, /the build's version of the deployment configuration is not read: app_v0\.3\.0\.tar\.gz was refused/);
   // spec's reading needs no build: it is said even when the build was refused.
-  assert.match(archive.stdout, /production\/deployment\.json is accepted by spec's reading of the deployment configuration 1/);
+  assert.match(archive.stdout, /production\/deployment\.json is accepted by spec's reading of the deployment configuration 2/);
 });
 
 test("the command line, which takes no stand-ins, says each outcome by its exit", () => {

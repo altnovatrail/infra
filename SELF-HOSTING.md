@@ -63,7 +63,7 @@ operator_bucket      = "acme-learning-1-operator"
 consent_forms_bucket = "acme-learning-1-consent-forms"
 ```
 
-- **`project_id`** — your new project's ID: 6 to 30 lowercase letters, digits and hyphens, starting with a letter and not ending with a hyphen. It is permanent, and it names your app's address `https://<project_id>.web.app` and its sign-in domain `<project_id>.firebaseapp.com`.
+- **`project_id`** — your new project's ID: 6 to 22 lowercase letters, digits and hyphens, starting with a letter and not ending with a hyphen. It is permanent, and it names your app's address `https://<project_id>.web.app`, its sign-in domain `<project_id>.firebaseapp.com` and your widgets' domain `https://<project_id>-widgets.web.app`. Google allows a project ID of 30 characters, but a Hosting site's ID is 30 characters at most too, and the widgets' site adds `-widgets`: the configuration refuses a longer ID.
 - **`region`** — where everything regional lives: the services and jobs, the schedule of `sweep`, the images, the secrets' replicas, the logs and the traces. The platform's region is `us-east4`, chosen for its learners. Yours is yours.
 - **`budget_amount`, `budget_currency`** — a monthly spend alert, in whole units of your billing account's own currency. It is an alert, not a cap. `bootstrap.sh` refuses a currency other than the account's. It counts your charges before any credit but the free tier's, so a free trial's credit does not hide them.
 - **`workload_identity_pool_id`** — the federated pool your GitHub Actions sign in through: 4 to 32 lowercase letters, digits and hyphens, and not `github-eval`.
@@ -181,12 +181,13 @@ The deployment ships what `deploy/` names. A pull request that changes it is che
   - the admission rung, `full` or `author`: the same as `api_admission_rung` in `tofu/production.auto.tfvars`, which tells it to `api`'s service, by default `full`. The check refuses a list whose rung is not the configuration's. `author` admits the models checked on one person's handwriting: for a copy where its author alone learns, or whose privacy policy tells its adults so, as the platform's version 4 does from 2026-11-28 in "How well the models read" — `spec/legal/texts/privacy-policy/4.md` (`api`'s `docs/build.md`; [docs/architecture.md](docs/architecture.md#38-platform-ai-on-novatrail)). From `api` v0.1.60 `author` also admits, until 2027-01-17, reading a workbook page with no eval at all, by the word of the platform's author, which holds on the platform's deployment, `novatrail`, alone and only while its author alone learns there. `api` takes it on any copy at `author` from that release, whoever learns there, and refuses it at `full`: it cannot tell who learns, and the platform's author's word is not your learners' word. A copy where others than its operator learn at `author` names an `api` before v0.1.60, from its first list, or the rung `full`. After 2027-01-17 every deployment, the platform's too, names only an `api` whose `tutor` admits it by an eval, or does not admit it: the package has no clock, and a deployed `api` keeps admitting it. Facts for a learner under 18 — any of `under_13`, `from_13_to_consent` and `from_consent_to_18` in `facts.json` — come with the rung `full`, and the check refuses them at `author`: `tutor` selects its entries by the rung, not by the learner's age, so at `author` those entries would read a child's work.
 
   Take the files from the releases on GitHub (`gh release download <tag> -R altnovatrail/api`, and the same for `app`), and take each sha256 with `sha256sum`. `api`'s releases also carry a `SHA256SUMS`.
-- **`deploy/production/deployment.json`** — the file your copy of `app` reads at its start. Its format is `spec`'s `deployment/`, version 1 (`spec/deployment/README.md`), and it holds:
-  - `"format": 1`;
+- **`deploy/production/deployment.json`** — the file your copy of `app` reads at its start. Its format is `spec`'s `deployment/`, the version of `spec/deployment/VERSION` (`spec/deployment/README.md`), and it holds:
+  - `"format"`, that version;
   - `"api"`, the origin of your `api`: the output `api_origin` of your configuration, `https://<api_service_name>-<project number>.<region>.run.app` — copy the output's value. It is the service's deterministic address, known before the service is, so you write it with your first list. The pull request's check builds the same address from `tofu/ci.env`, `tofu/production.auto.tfvars` and the default in `tofu/variables.tf`, and refuses a file that names another, as the release of `app` does after the merge. Until your list names your own address, the check refuses every pull request that runs it — one that changes `deploy/`, `tools/deploy-check/`, `tools/deploy/`, their packages, `justfile`, the tag of `spec`, `tofu/variables.tf` or the line `api_admission_rung` of `tofu/production.auto.tfvars` — so write the file in the first pull request that does;
+  - `"widgets"`, your widgets' domain: the output `widgets_url`, `https://<project_id>-widgets.web.app`. A lesson's widget runs in a frame from this origin, and it must be a registrable domain of its own, apart from your `app`'s and your `api`'s, so that a widget's code reaches neither `app`'s storage nor `api`'s requests. The configuration makes it as a second Hosting site of your project, and `web.app` is a public suffix, so it is one; a self-hoster who serves `app` and `api` at domains of their own still needs this one. The pull request's check builds the same address from your `project_id` and refuses another, as the release of `app` does after the merge;
   - `"signIn"`, the output `app_sign_in` of your configuration.
 
-  Both outputs are in the file `outputs.json` that a run of `Deploy` keeps as an artifact when it delivers something, or come from `tofu -chdir=tofu output -json` after you sign in as in [Without GitHub Actions](#10-without-github-actions).
+  The three outputs are in the file `outputs.json` that a run of `Deploy` keeps as an artifact when it delivers something, or come from `tofu -chdir=tofu output -json` after you sign in as in [Without GitHub Actions](#10-without-github-actions).
 
   `spec`'s schema at the submodule's tag and the schema in the build of `app` must both accept it.
 - **`deploy/production/facts.json`** — the deployment facts your copy declares for `api`'s admission to AI, by provider and fact, each to the age categories it holds for. For example, `{"openai": {"data_processing_agreement": ["adult"]}}`. The providers and facts it may name, and its form, are `spec`'s admission table (`spec/admission/admission-table.json` and `$defs/declared_facts` in `spec/admission/schemas/answer-vector.schema.json`). A copy declares only what is true of its own contracts with AI providers. The platform's facts are not yours.
@@ -228,13 +229,13 @@ Run `just deploy-check` before you open the pull request. It downloads the relea
 
 ## 9. Deploying
 
-After a merge, the workflow delivers only the parts of the list that changed: `api`'s image or release, the facts, `app`'s build. Your legal texts go with the facts, and so do the rung, `api_reading_mode`, `api_catalog_modules` and `api_anthropic_key_version`: a change of `deploy/production/legal/` alone runs the check of the configuration and a new revision on the release that takes the traffic, with the texts laid over its image anew, and builds no release and runs no migration. `api` goes in steps, because its jobs and its service are made with their first image, and `app` goes after `api`'s service, which its `/deployment.json` names:
+After a merge, the workflow delivers only the parts of the list that changed: `api`'s image or release, the facts, `app`'s build. Whenever `api` or `app` changes, it first releases the widgets' bundles on your widgets' site: the bundles of the packages of the release of `modules` that your list's `api` pins, each checked by its digests from the signed index, so that no lesson of a new `api` or a new build waits on its bundle. Your legal texts go with the facts, and so do the rung, `api_reading_mode`, `api_catalog_modules` and `api_anthropic_key_version`: a change of `deploy/production/legal/` alone runs the check of the configuration and a new revision on the release that takes the traffic, with the texts laid over its image anew, and builds no release and runs no migration. `api` goes in steps, because its jobs and its service are made with their first image, and `app` goes after `api`'s service, which its `/deployment.json` names:
 
 1. With no `api_image` in your values, there are no jobs and no service. When a run's list names a release of `api` that the last run that delivered did not, the run builds `api`'s image alone from that release, pushes it into your registry, holds `app` back, and prints `IMAGE=<region>-docker.pkg.dev/<project_id>/images/api@sha256:…` in its job `api`. If your list keeps the release of the platform's list, your first merge built it already ([First apply](#6-first-apply)). To ask for that alone, or to print the reference of an image your registry holds already, run `Deploy` by hand with **image** chosen.
 2. Put that whole reference, not only the `sha256:…`, into `tofu/production.auto.tfvars` as `api_image`, and merge. The jobs are made. Before this merge, add the values of the four connection strings ([Your list](#8-your-list)), and a first version of the facts, `gcloud secrets versions add api-admission-facts --project=<project_id> --data-file=deploy/production/facts.json`: the jobs mount them, the job of the check the facts. The deployment adds the version it checks and deploys anyway.
 3. Run `Deploy` by hand with **api** chosen. It adds a version of the facts, runs the check of the configuration on exactly that version, then the migrations. A job that fails stops the run there; its own log is in Cloud Run → Jobs → the job → its execution → Logs, and the run's log says only which job it was.
 4. Set `api_serving = true`, and merge. The values of the four connection strings must be there by now ([Your list](#8-your-list)): the service reads the pooler's at its start, and without them its first revision does not become ready. The service is made, and with it the schedule of `sweep`, every day at 09:00 UTC: before it, the databases are not migrated yet. Run **api** again to roll it out: a revision, all traffic to it, then the job `after`. If `after` fails, the new revision serves already, and that run ships no `app`. If you named an operator, they get a mail when a run of `sweep` fails, and when `sweep` has completed no run in 25 hours: Cloud Scheduler did not call it, or the schedule is paused. That second mail may come once before the first run at 09:00 UTC, while the job has no run yet. A job by the clock runs every day and takes 3000s at most: the configuration refuses another schedule or timeout in `api_jobs`, because the second alert looks 25 hours back.
-5. The run of the merge that sets `api_serving = true` ships `app` too: the build with your `/deployment.json` to `https://<project_id>.web.app`. Until then a run holds `app` back and says so, and a release of `app` started by hand refuses while the configuration has no service; it refuses too a `/deployment.json` whose `api` is not `api_origin`.
+5. The run of the merge that sets `api_serving = true` ships `app` too: the build with your `/deployment.json` to `https://<project_id>.web.app`. Until then a run holds `app` back and says so, and a release of `app` started by hand refuses while the configuration has no service; it refuses too a `/deployment.json` whose `api` is not `api_origin` or whose `widgets` is not `widgets_url`.
 6. Let your learners in. `api` takes nobody from a country you have not allowed, and an account is made only by an invite code. Both are commands of `api`'s binary that you run yourself, not jobs of the deployment: "a job's output is kept in its log, the code with it" (`api`'s `docs/build.md`, «Commands»). In Cloud Shell, with the binary of your list's release checked against its sha256 in `deploy/production.json` and the pooler's string read from its secret:
 
    ```bash
@@ -276,11 +277,13 @@ just deploy-api /tmp/outputs.json           # api's release: check, migrations, 
 just deploy-api-facts /tmp/outputs.json     # the facts and your legal texts alone, checked before the revision
 just deploy-app /tmp/outputs.json           # app's build on Hosting
 just deploy-app-check /tmp/outputs.json     # what the site answers
+just deploy-widgets /tmp/outputs.json       # the widgets' bundles on the widgets' site, before api and app
+just deploy-widgets-check /tmp/outputs.json # what the widgets' site answers
 ```
 
 The provider bills your project for the calls, through `billing_project` in `tofu/versions.tf`, so your own login works for the apply. Two things are not checked:
 
-- **`app`'s release with your own login.** `just deploy-app` sends your access token to Hosting's API without naming a project to bill. Google's APIs may refuse a person's token like that. Nobody has run it so.
+- **`app`'s and the widgets' releases with your own login.** `just deploy-app` and `just deploy-widgets` send your access token to Hosting's API without naming a project to bill. Google's APIs may refuse a person's token like that. Nobody has run it so.
 - **Docker.** Building `api`'s image needs Docker with buildx, and the devcontainer has neither. Run those recipes where Docker is.
 
 The workflow's checks of `main` and of the environments do not apply either, so deploy only from your `main`.
@@ -323,12 +326,13 @@ Follow "Run on the dev projects" in [`api`'s `docs/build.md`](https://github.com
 
 Follow "Run locally with api" in [`app`'s `docs/README.md`](https://github.com/altnovatrail/app/blob/main/docs/README.md#run-locally-with-api), in `app`'s devcontainer:
 
-1. Copy `deployment.example.json` to `deployment.local.json`, which git ignores, and fill in `signIn` from the dev project's Web App. The development server and `vite preview` serve it as `/deployment.json`. Its format is `spec`'s, version 1 (`spec/deployment/README.md`):
+1. Copy `deployment.example.json` to `deployment.local.json`, which git ignores, and fill in `signIn` from the dev project's Web App. The development server and `vite preview` serve it as `/deployment.json`. Its format is `spec`'s, the version of `spec/deployment/VERSION` (`spec/deployment/README.md`):
 
    ```json
    {
-     "format": 1,
+     "format": 2,
      "api": "http://127.0.0.1:5173",
+     "widgets": "http://127.0.0.1:5174",
      "signIn": {
        "service": "firebase",
        "apiKey": "<the Web App's API key>",
@@ -344,7 +348,7 @@ Follow "Run locally with api" in [`app`'s `docs/README.md`](https://github.com/a
 What holds the file to that shape:
 
 - `api` is the origin of `app` itself. Both servers of `app`, the development server and `vite preview`, listen on `127.0.0.1:5173` with `strictPort`, so a second one on a taken port stops rather than moving to another, and lead `api`'s paths to `NOVATRAIL_API` by a proxy; with no `NOVATRAIL_API`, there is no proxy. `app` serves the file only when its `api` is the origin of the server that serves it. The lower layer of the page's CSP lets no origin over `http` but its own, so a browser would refuse `api` on a port of its own, though the format accepts it (`app`'s `docs/architecture.md`, «Локальный запуск», in Russian).
-- `api` may be `http` only because `app` itself is open on a loopback host: the rule `deployment.loopback`. A loopback host is `127.0.0.1`, `localhost` or `[::1]`, and nothing else.
+- `api` may be `http` only because `app` itself is open on a loopback host: the rule `deployment.loopback`. So may `widgets`, by `deployment.widgets-loopback`: `app`'s development server starts the widgets' server beside it on `127.0.0.1:5174`, another origin than the page's, and forward that port too (`app`'s `deployment.example.json`). A loopback host is `127.0.0.1`, `localhost` or `[::1]`, and nothing else.
 - `projectId` is the project in `API_FIREBASE_PROJECT_ID`: `api` accepts ID tokens of that one project.
 - Open `app` at `http://127.0.0.1:5173`, not at `localhost`. The Firebase project of a local run has `127.0.0.1` among its authorized domains, and Firebase matches an IP address only exactly (`app`'s `docs/architecture.md`, in Russian).
 

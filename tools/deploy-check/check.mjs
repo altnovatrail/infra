@@ -12,7 +12,8 @@
 //      deployment.schema.json of the archive of that build, whose version is spec's; the archive
 //      holding what a release of the build is made of, and its csp.json making the header of that
 //      deployment.json; its api, the address of api's service, the output api_origin, by the project
-//      tofu/ci.env names and the values of tofu/production.auto.tfvars;
+//      tofu/ci.env names and the values of tofu/production.auto.tfvars; its widgets, the address of
+//      the widgets' site, the output widgets_url, by the project_id of those values;
 //   5. production/facts.json, by the facts a deployment declares in spec's admission schemas, with
 //      every provider and fact of the dictionary of spec's admission table, at the tag of the
 //      submodule: an early sign, since api checks the file again with its own table;
@@ -158,6 +159,14 @@ export async function releaseFile(repository, tag, name, want, work, { releases,
   return file;
 }
 
+// A file of a release accepted by release-verify, which names no sha256 of its own: what pins it
+// is in a file verified before it, and the caller holds it to that.
+export async function verifiedFile(repository, tag, name, work, { releases, verifier } = {}) {
+  const file = await fetchRelease(repository, tag, name, work, releases);
+  verify(repository, tag, file, verifier);
+  return file;
+}
+
 function git(cwd, args) {
   return spawnSync(GIT, ["-C", cwd, ...args], { encoding: "utf8" });
 }
@@ -211,11 +220,11 @@ export function deploymentOfTheList(app, deploymentFile) {
 // the deployment's.
 const BUILD_FILES = ["index.html", "deployment.schema.json", "csp.json", "NOTICE", "LICENSE"];
 
-// The archive of a build unpacked into dir, once its listing shows nothing but files and folders
+// An archive of a release unpacked into dir, once its listing shows nothing but files and folders
 // under it: no link, no device, no path that is absolute or climbs out with "..". The release is
 // verified before this, and the listing is read all the same, since what is unpacked here is
-// published on the platform's own address.
-export function unpackBuild(archive, archiveName, dir) {
+// published on the platform's own addresses.
+export function unpackArchive(archive, archiveName, dir) {
   const names = spawnSync(TAR, ["-tzf", archive], { encoding: "utf8" });
   const kinds = spawnSync(TAR, ["-tvzf", archive], { encoding: "utf8" });
   if (names.status !== 0 || kinds.status !== 0) throw new Refusal(`${archiveName} cannot be read: ${(names.stderr || kinds.stderr).trim()}`);
@@ -229,6 +238,12 @@ export function unpackBuild(archive, archiveName, dir) {
   fs.mkdirSync(dir, { recursive: true });
   const tar = spawnSync(TAR, ["-xzf", archive, "-C", dir, "--no-same-owner", "--no-same-permissions"], { encoding: "utf8" });
   if (tar.status !== 0) throw new Refusal(`${archiveName} cannot be unpacked: ${tar.stderr.trim()}`);
+  return dir;
+}
+
+// The archive of a build of app unpacked into dir, holding what a release of the build is made of.
+export function unpackBuild(archive, archiveName, dir) {
+  unpackArchive(archive, archiveName, dir);
   for (const name of BUILD_FILES) {
     if (!fs.statSync(path.join(dir, name), { throwIfNoEntry: false })?.isFile()) throw new Refusal(`${archiveName} holds no ${name} at its root`);
   }
@@ -320,6 +335,16 @@ export function serviceOrigin(root) {
   return `https://${name}-${number}.${region}.run.app`;
 }
 
+// The widgets' site's address as the configuration makes it, the output widgets_url of
+// tofu/outputs.tf: https://<project_id>-widgets.web.app, the address Hosting gives a site of that
+// ID. Null with no tofu/ci.env in the repository: no project to compare with, as serviceOrigin.
+export function widgetsOrigin(root) {
+  if (textOf(path.join(root, "tofu", "ci.env")) === null) return null;
+  const project = valueOf(textOf(path.join(root, "tofu", "production.auto.tfvars"))?.split("\n"), "project_id");
+  if (!project) throw new Refusal("tofu/production.auto.tfvars names no project_id, and the address of the widgets' site is not known");
+  return `https://${project}-widgets.web.app`;
+}
+
 // The string a variable of the configuration takes: the value of tofu/production.auto.tfvars — its
 // lines, when the caller has them already —, or, when they leave it out, its default in
 // tofu/variables.tf; null with neither.
@@ -378,8 +403,9 @@ export function deploymentHolds(build, deploymentFile, origin) {
 
 // The Content-Security-Policy header of a release, out of the build's csp.json and the
 // deployment.json it ships with. csp.json is one table of directives, each name to its
-// sources as one string, with two places in it: {api}, which takes the origin of api, and
-// {authDomain}, the host sign-in's window is opened on. frame-ancestors is 'none', and a table
+// sources as one string, with three places in it: {api}, which takes the origin of api,
+// {authDomain}, the host sign-in's window is opened on, and {widgets}, the origin of the widgets'
+// domain a widget's frame is loaded from. frame-ancestors is 'none', and a table
 // that does not say so gets it: the header is the only place it holds, a meta tag cannot carry
 // it. Anything else — another shape, another place, a value that would end a directive or start
 // another — is refused rather than guessed at.
@@ -387,7 +413,7 @@ export function cspHeader(csp, deployment) {
   if (csp === null || typeof csp !== "object" || Array.isArray(csp) || !Object.keys(csp).length) {
     throw new Refusal("the build's csp.json is not a table of directives, each name to its sources");
   }
-  const places = { api: deployment?.api, authDomain: deployment?.signIn?.authDomain };
+  const places = { api: deployment?.api, authDomain: deployment?.signIn?.authDomain, widgets: deployment?.widgets };
   const directives = [];
   for (const [name, sources] of Object.entries(csp)) {
     if (!/^[a-z]+(-[a-z]+)*$/.test(name)) throw new Refusal(`the build's csp.json names ${JSON.stringify(name)}, which is no directive's name`);
@@ -395,7 +421,7 @@ export function cspHeader(csp, deployment) {
       throw new Refusal(`the build's csp.json gives ${name} ${JSON.stringify(sources)}, which is not its sources as one string`);
     }
     const filled = sources.replace(/\{([^{}]*)\}/g, (_, place) => {
-      if (!Object.hasOwn(places, place)) throw new Refusal(`the build's csp.json has the place {${place}} in ${name}, and only {api} and {authDomain} are filled`);
+      if (!Object.hasOwn(places, place)) throw new Refusal(`the build's csp.json has the place {${place}} in ${name}, and only {api}, {authDomain} and {widgets} are filled`);
       const value = places[place];
       if (typeof value !== "string" || !/^[A-Za-z0-9.:/-]+$/.test(value)) throw new Refusal(`production/deployment.json gives no value {${place}} of csp.json can take`);
       return value;
@@ -563,6 +589,15 @@ export async function run(deployDir, base, standIns = {}) {
       if (!origin) return "api in production/deployment.json is not compared with its service's address: the repository has no tofu/ci.env, and so no project";
       if (deployment.api !== origin) throw new Refusal(`production/deployment.json names api ${JSON.stringify(deployment.api)}, not its service's address, ${origin}: the output api_origin, by the project of tofu/ci.env and the values of tofu/production.auto.tfvars`);
       return `production/deployment.json names api at its service's address, ${origin}`;
+    });
+    await step("production/deployment.json names widgets at its site's address", () => {
+      if (!deployment) return "widgets in production/deployment.json is not compared with its site's address: the file was not read";
+      const root = topOf(deployDir);
+      if (!root) return `widgets in production/deployment.json is not compared with its site's address: ${deployDir} is not in a git repository, whose tofu/ would give it`;
+      const origin = widgetsOrigin(root);
+      if (!origin) return "widgets in production/deployment.json is not compared with its site's address: the repository has no tofu/ci.env, and so no project";
+      if (deployment.widgets !== origin) throw new Refusal(`production/deployment.json names widgets ${JSON.stringify(deployment.widgets)}, not its site's address, ${origin}: the output widgets_url, by the project_id of tofu/production.auto.tfvars`);
+      return `production/deployment.json names widgets at its site's address, ${origin}`;
     });
     await step("the build reads spec's version of the deployment configuration", () => {
       if (!build) return `the build's version of the deployment configuration is not read: ${app.archive.name} was refused`;

@@ -72,8 +72,9 @@ run "cloud_trace_stays_off" {
   }
 }
 
-# A project id is 6 to 30 characters, lowercase letters, digits and hyphens, starting with a letter
-# and not ending with a hyphen: both ends of the length are taken, and each rule is refused alone.
+# A project id is 6 to 22 characters, lowercase letters, digits and hyphens, starting with a letter
+# and not ending with a hyphen, so that the widgets' site, <project>-widgets, keeps within the 30
+# characters of a site's ID: both ends of the length are taken, and each rule is refused alone.
 run "a_project_id_of_6_characters_is_taken" {
   command = plan
 
@@ -87,17 +88,27 @@ run "a_project_id_of_6_characters_is_taken" {
   }
 }
 
-run "a_project_id_of_30_characters_is_taken" {
+run "a_project_id_of_22_characters_is_taken" {
   command = plan
 
   variables {
-    project_id = "a23456789012345678901234567890"
+    project_id = "a234567890123456789012"
   }
 
   assert {
-    condition     = output.project_id == "a23456789012345678901234567890"
-    error_message = "A project id of 30 characters is taken."
+    condition     = output.project_id == "a234567890123456789012" && google_firebase_hosting_site.widgets.site_id == "a234567890123456789012-widgets"
+    error_message = "A project id of 22 characters is taken, and its widgets' site's ID is 30 characters."
   }
+}
+
+run "a_project_id_of_23_characters_is_refused" {
+  command = plan
+
+  variables {
+    project_id = "a2345678901234567890123"
+  }
+
+  expect_failures = [var.project_id]
 }
 
 run "a_project_id_of_5_characters_is_refused" {

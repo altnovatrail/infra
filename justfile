@@ -438,6 +438,27 @@ deploy-app-check outputs: _tools
 deploy-app-test: _tools
     node --test tools/deploy/test/app.test.mjs
 
+# The release of the widgets' bundles on the widgets' site the configuration's outputs name: the
+# bundles of the release of modules that the list's api pins, read from api's repository at its tag
+# and from the releases of modules, each verified. It signs in as deploy-app does.
+# Release the bundles of the modules the list's api pins on the widgets' site, and check it
+deploy-widgets outputs: _tools
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd {{ quote(invocation_directory()) }}
+    HOSTING_ACCESS_TOKEN="$(gcloud auth print-access-token)"
+    export HOSTING_ACCESS_TOKEN
+    node {{ quote(justfile_directory() / "tools/deploy/widgets.mjs") }} release {{ quote(outputs) }} {{ quote(justfile_directory() / "deploy") }}
+
+# Check what the widgets' site answers against the bundles the list's api pins
+deploy-widgets-check outputs: _tools
+    cd {{ quote(invocation_directory()) }} && node {{ quote(justfile_directory() / "tools/deploy/widgets.mjs") }} check {{ quote(outputs) }} {{ quote(justfile_directory() / "deploy") }}
+
+# tools/deploy/widgets.mjs against a stand-in for Hosting's API, synthetic releases of modules and a
+# stand-in for the widgets' site: no cloud, no network.
+deploy-widgets-test: _tools
+    node --test tools/deploy/test/widgets.test.mjs
+
 # The workflow of the deployment, .github/workflows/deploy.yml, runs these; each also runs
 # by hand, where the repository is checked out with its origin.
 # What a run delivers, as key=value lines for $GITHUB_OUTPUT: given --by-hand=<parts>, the parts a

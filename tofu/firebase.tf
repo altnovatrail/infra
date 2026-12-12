@@ -29,6 +29,23 @@ resource "google_firebase_hosting_site" "app" {
   depends_on = [google_firebase_project.this]
 }
 
+# The widgets' domain: a second site of the project, which makes its address
+# https://<project>-widgets.web.app. web.app is a public suffix, so the site is a registrable domain
+# of its own, apart from app's storage and api's requests, as the iframe sandbox of a widget asks;
+# it serves the widgets' bundles alone, each under its own policy, and the rollout releases them. It
+# is made after app's site, which a project with no site yet takes as its default from the first
+# site made. The configuration never deletes it: every build of the platform frames its widgets from
+# its address, which /deployment.json names.
+resource "google_firebase_hosting_site" "widgets" {
+  provider = google-beta
+
+  site_id = "${var.project_id}-widgets"
+
+  deletion_policy = "PREVENT"
+
+  depends_on = [google_firebase_hosting_site.app]
+}
+
 # The web app app signs in as; its id and API key go into /deployment.json. The key is a
 # browser key restricted to Firebase's APIs and no secret. The app is never deleted: a new one comes
 # with a new key, which signs everybody out of app on every device.
