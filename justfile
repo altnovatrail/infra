@@ -363,6 +363,21 @@ ci-licenses:
 deploy-check base="origin/main": _tools
     node tools/deploy-check/main.mjs --base {{ quote(base) }} deploy
 
+# The pins of a release of api and of app, which spec's xrepo ship runs by .github/pins.json with
+# the tag and the folder of the release's files it verified — SHA256SUMS by release-verify, each
+# file by its sum: tools/deploy-check/pin.mjs raises the release's block of deploy/production.json,
+# its tag and each file's name and sha256, and deploy-check then checks the whole list against
+# origin/main. A list deploy-check refuses is put back as it was, and the recipe fails. A folder
+# relative to where it is typed.
+# Raise deploy/production.json to a release of api, then check it
+pin-api tag folder: (_pin "api" tag folder)
+
+# Raise deploy/production.json to a release of app, then check it
+pin-app tag folder: (_pin "app" tag folder)
+
+_pin repo tag folder: _tools
+    node tools/deploy-check/pin.mjs --check {{ quote(repo) }} {{ quote(tag) }} {{ quote(join(invocation_directory(), folder)) }}
+
 # What CI runs: deploy-check, when the pull request changes against base what the list is checked
 # or deployed by — deploy/, the checks, the deployment of tools/deploy/, their packages, this file,
 # the tag of spec, whose admission table and release-verify the checks read, or tofu/variables.tf,
@@ -388,10 +403,10 @@ ci-deploy-check base="origin/main":
     fi
     just deploy-check "$base"
 
-# The checks' own tests, on synthetic releases, with no network, and the reading of
+# The checks' own tests and the pin's, on synthetic releases, with no network, and the reading of
 # /deployment.json on spec's vectors of reading.
 deploy-check-test: _tools
-    node --test tools/deploy-check/test/check.test.mjs tools/deploy-check/test/reading.test.mjs
+    node --test tools/deploy-check/test/check.test.mjs tools/deploy-check/test/reading.test.mjs tools/deploy-check/test/pin.test.mjs
 
 # The check of a release's files on a real release of api, against GitHub and Sigstore.
 deploy-check-release-test: _tools
