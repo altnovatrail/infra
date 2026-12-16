@@ -15,7 +15,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { justProgram, readJson, Refusal, ROOT, sha256 } from "./check.mjs";
+import { justProgram, Refusal, ROOT, sha256 } from "./check.mjs";
 
 const TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const SUM = /^([0-9a-f]{64}) [ *](\S+)$/;
@@ -73,8 +73,20 @@ const deployCheck = () => spawnSync(justProgram(process.env.INFRA_JUST), ["-f", 
 // it was when the check fails; what it now names of repo.
 export function pin(repo, tag, folder, deployDir = path.join(ROOT, "deploy"), check = null) {
   const file = path.join(deployDir, "production.json");
-  const before = fs.existsSync(file) ? fs.readFileSync(file) : null;
-  const next = pinned(readJson(file, "the deployment's list"), repo, tag, folder);
+  // Read once: what the check's refusal puts back is what was read.
+  let before;
+  try {
+    before = fs.readFileSync(file);
+  } catch {
+    throw new Refusal(`the deployment's list is not there: ${file}`);
+  }
+  let list;
+  try {
+    list = JSON.parse(before.toString("utf8"));
+  } catch (error) {
+    throw new Refusal(`the deployment's list is not JSON: ${error.message}`);
+  }
+  const next = pinned(list, repo, tag, folder);
   fs.writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`);
   if (check && !check()) {
     fs.writeFileSync(file, before);
