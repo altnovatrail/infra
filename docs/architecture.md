@@ -170,7 +170,7 @@ Not `infra`: `api` keeps the Neon database `aws-us-east-1`; Firebase Auth proces
 }
 ```
 
-The name of the binary of `api` is by the contract of its release, `api_<tag>_linux_amd64`; beside the binary the release carries the `Dockerfile` and `SHA256SUMS`, each file with a signature ([`api` v0.1.5](https://github.com/altnovatrail/api/releases/tag/v0.1.5)). The platform's list is `deploy/production.json`, and a release is raised in it by a task of its own when the release comes. The deployment runs the binary's commands `check`, `migrate`, `after` and `sweep` as jobs, and the operator runs `countries` and `invite` by hand (`api`'s README at [v0.1.16](https://github.com/altnovatrail/api/blob/v0.1.16/README.md) and [v0.1.20](https://github.com/altnovatrail/api/blob/v0.1.20/README.md)).
+The name of the binary of `api` is by the contract of its release, `api_<tag>_linux_amd64`; beside the binary the release carries the `Dockerfile` and `SHA256SUMS`, each file with a signature ([`api` v0.1.5](https://github.com/altnovatrail/api/releases/tag/v0.1.5)). The platform's list is `deploy/production.json`; a release of `api` or `app` is raised in it by `just pin-api` or `just pin-app`, which `spec`'s `xrepo ship` runs by `.github/pins.json` on the release's verified files, or by hand. The deployment runs the binary's commands `check`, `migrate`, `after` and `sweep` as jobs, and the operator runs `countries` and `invite` by hand (`api`'s README at [v0.1.16](https://github.com/altnovatrail/api/blob/v0.1.16/README.md) and [v0.1.20](https://github.com/altnovatrail/api/blob/v0.1.20/README.md)).
 
 **A pull request with the list** — CI without access to production:
 1. the list — by its schema;

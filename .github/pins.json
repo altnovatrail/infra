@@ -1,0 +1,12 @@
+{
+  "api": {
+    "files": ["api_*_linux_amd64", "Dockerfile"],
+    "recipe": "pin-api",
+    "paths": ["deploy/production.json"]
+  },
+  "app": {
+    "files": ["app_*.tar.gz"],
+    "recipe": "pin-app",
+    "paths": ["deploy/production.json"]
+  }
+}

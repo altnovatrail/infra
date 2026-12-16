@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "The deployment's list",
-  "description": "deploy/production.json, format 1: the exact releases of api and of app's build that the deployment ships, by tag and sha256 of each file, and the lowest admission rung of api's models. A pull request changes it by hand, and its merge into main is the deployment. A field this schema does not know is an error.",
+  "description": "deploy/production.json, format 1: the exact releases of api and of app's build that the deployment ships, by tag and sha256 of each file, and the lowest admission rung of api's models. A pull request changes it, by hand or by the recipes pin-api and pin-app, and its merge into main is the deployment. A field this schema does not know is an error.",
   "type": "object",
   "properties": {
     "format": {
