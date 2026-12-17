@@ -30,15 +30,15 @@ budget_currency = "USD"
 workload_identity_pool_id  = "infra-github"
 github_oidc_subject_prefix = "${subject}"
 
-operator_bucket      = "${project}-operator"
-consent_forms_bucket = "${project}-consent-forms"
+operator_bucket = "${project}-operator"
 ${extra}`;
 
-// The people of the operator's buckets, synthetic, and none of them ever in what the script prints.
+// The people of the operator's bucket, synthetic, and none of them ever in what the script prints;
+// and the operator who runs the script, whom the stand-in's refusals name as gcloud's do.
 const measureOrganizer = "measure.organizer@example.com";
 const evalSetOrganizer = "eval.organizer@example.com";
 const operator = "operator.person@example.com";
-const people = { BOOTSTRAP_MEASURE_ORGANIZER: measureOrganizer, BOOTSTRAP_EVAL_SET_ORGANIZER: evalSetOrganizer, BOOTSTRAP_OPERATOR: operator };
+const people = { BOOTSTRAP_MEASURE_ORGANIZER: measureOrganizer, BOOTSTRAP_EVAL_SET_ORGANIZER: evalSetOrganizer };
 
 // A directory with the values, a bin with the stand-in gcloud, and the stand-in's state and log.
 function world({ values = tfvars(), backend = 'bucket = "novatrail-test-0-state"\nprefix = "tofu"\n', gcloud = true } = {}) {
@@ -353,7 +353,6 @@ suite("bootstrap.sh", { concurrency: 4 }, () => {
   workload_identity_pool_id  = "acme-ci"
   github_oidc_subject_prefix = "repo:acme@555/platform@777"
   operator_bucket            = "acme-learning-1-operator"
-  consent_forms_bucket       = "acme-learning-1-consent-forms"
   deploy_environment         = "acme-api"
   hosting_environment        = "acme-site"
   `;
@@ -364,7 +363,6 @@ suite("bootstrap.sh", { concurrency: 4 }, () => {
     assert.deepEqual(Object.keys(s.projects), ["acme-learning-1"]);
     assert.equal(s.buckets["gs://acme-learning-1-state"].location, "europe-west3");
     assert.equal(s.buckets["gs://acme-learning-1-operator"].location, "europe-west3");
-    assert.equal(s.buckets["gs://acme-learning-1-consent-forms"].location, "europe-west3");
     assert.deepEqual(Object.keys(s.pools), ["acme-ci"], "the copy's pool alone, and no pool of eval");
     assert.equal(s.providers["acme-ci/github"].condition, "assertion.repository_owner_id=='555' && assertion.repository_id=='777'");
     assert.match(r.stdout, /repo:acme@555\/platform@777:environment:production-config/);
@@ -492,7 +490,7 @@ suite("bootstrap.sh", { concurrency: 4 }, () => {
     assert.ok(!w.calls().some((c) => c.join(" ").startsWith("iam roles create")), w.calls().map((c) => c.join(" ")).join("\n"));
   });
 
-  // -- the operator's buckets ---------------------------------------------------------------------
+  // -- the operator's bucket ----------------------------------------------------------------------
 
   const operatorBucket = `gs://${project}-operator`;
   const consentBucket = `gs://${project}-consent-forms`;
@@ -502,13 +500,6 @@ suite("bootstrap.sh", { concurrency: 4 }, () => {
   const role = (id) => `projects/${project}/roles/${id}`;
   const under = (bucket, ...prefixes) => prefixes.map((p) => `resource.name.startsWith('projects/_/buckets/${bucket.slice(5)}/objects/${p}')`).join(" || ");
   const sorted = (policy) => [...policy].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
-
-  // A world whose first apply has made api's service account, as the module names it.
-  function applied(setup) {
-    const w = world(setup);
-    w.seed({ accounts: { [apiRun]: { policy: [] } } });
-    return w;
-  }
 
   const lifecycle = {
     lifecycle: {
@@ -534,60 +525,79 @@ suite("bootstrap.sh", { concurrency: 4 }, () => {
     { role: role("bucketUploader"), member: `serviceAccount:${uploadMeasure}`, condition: under(operatorBucket, "measure/samples/", "measure/forms/", "child/samples/", "child/forms/") },
     { role: role("bucketUploader"), member: `serviceAccount:${uploadEvalSet}`, condition: under(operatorBucket, "eval-set/samples/", "eval-set/forms/") },
   ];
-  const consentPolicy = [
-    owners,
-    { role: "roles/storage.objectViewer", member: `user:${operator}`, condition: "" },
-    { role: role("consentFormsWriter"), member: `serviceAccount:${apiRun}`, condition: under(consentBucket, "consent-forms/") },
-  ];
 
-  test("both buckets are made in the region, Standard, uniform, closed to the public, with no soft delete, versions or CORS", async () => {
+  test("the operator's bucket is made in the region, Standard, uniform, closed to the public, with no soft delete, versions or CORS", async () => {
     const w = world();
     const r = await w.run();
     assert.equal(r.status, 0, r.output);
     const s = w.read();
-    for (const name of [operatorBucket, consentBucket]) {
-      const { policy, ...settings } = s.buckets[name];
-      assert.deepEqual(settings, {
-        project,
-        location: "us-east4",
-        storageClass: "STANDARD",
-        uniform: true,
-        publicAccessPrevention: "enforced",
-        softDelete: "0",
-        versioning: false,
-        lifecycle: name === operatorBucket ? lifecycle : null,
-        cors: null,
-      }, name);
-    }
+    const { policy, ...settings } = s.buckets[operatorBucket];
+    assert.deepEqual(settings, {
+      project,
+      location: "us-east4",
+      storageClass: "STANDARD",
+      uniform: true,
+      publicAccessPrevention: "enforced",
+      softDelete: "0",
+      versioning: false,
+      lifecycle,
+      cors: null,
+    });
+    assert.deepEqual(Object.keys(s.buckets).sort(), [operatorBucket, `gs://${project}-state`].sort(), "no bucket of scans is made");
   });
 
-  test("the lifecycle of the operator's bucket erases each prefix by its period, and the scans' bucket has none", async () => {
-    const w = world();
-    assert.equal((await w.run()).status, 0);
-    const s = w.read();
-    assert.deepEqual(s.buckets[operatorBucket].lifecycle, lifecycle);
-    assert.equal(s.buckets[consentBucket].lifecycle, null);
-  });
-
-  test("the custom roles of the buckets hold exactly their permissions, and none of them reads an object", async () => {
+  test("the custom roles of the bucket hold exactly their permissions, and none of them reads an object", async () => {
     const w = world();
     assert.equal((await w.run()).status, 0);
     const s = w.read();
     assert.deepEqual(s.roles[`${project}/operatorBucketLister`].permissions, ["storage.objects.list"]);
-    assert.deepEqual(s.roles[`${project}/consentFormsWriter`].permissions.sort(), ["storage.objects.create", "storage.objects.delete"]);
     assert.deepEqual(s.roles[`${project}/bucketUploader`].permissions, ["storage.objects.create"]);
+    assert.equal(s.roles[`${project}/consentFormsWriter`], undefined, "no role of the scans is made");
   });
 
-  test("each bucket's policy is exactly its bindings, each under the condition of its prefixes", async () => {
-    const w = applied();
+  test("the bucket's policy is exactly its bindings, each under the condition of its prefixes", async () => {
+    const w = world();
+    w.seed({ accounts: { [apiRun]: { policy: [] } } });
     const r = await w.run();
     assert.equal(r.status, 0, r.output);
     const s = w.read();
     assert.deepEqual(sorted(s.buckets[operatorBucket].policy), sorted(operatorPolicy));
-    assert.deepEqual(sorted(s.buckets[consentBucket].policy), sorted(consentPolicy));
-    // api neither reads nor lists a scan, and has nothing in the operator's bucket.
-    assert.deepEqual(s.buckets[consentBucket].policy.filter((b) => b.member === `serviceAccount:${apiRun}`).map((b) => b.role), [role("consentFormsWriter")]);
     assert.ok(!s.buckets[operatorBucket].policy.some((b) => b.member.includes("api-run")));
+  });
+
+  // The scans' bucket, its role and api's binding in it are not the script's: a project that holds
+  // them keeps them, and their files, until the operator deletes them by hand.
+  test("a project that still holds the scans' bucket, its role and api's binding keeps them as they are", async () => {
+    const w = world();
+    const scans = {
+      project,
+      location: "us-east4",
+      storageClass: "STANDARD",
+      uniform: true,
+      publicAccessPrevention: "enforced",
+      softDelete: "0",
+      versioning: false,
+      lifecycle: null,
+      cors: null,
+      policy: [
+        owners,
+        { role: "roles/storage.objectViewer", member: `user:${operator}`, condition: "" },
+        { role: role("consentFormsWriter"), member: `serviceAccount:${apiRun}`, condition: under(consentBucket, "consent-forms/") },
+      ],
+    };
+    const writer = { title: "Writes api's scans of consents", permissions: ["storage.objects.create", "storage.objects.delete"], deleted: false };
+    w.seed({ buckets: { [consentBucket]: scans }, roles: { [`${project}/consentFormsWriter`]: writer }, accounts: { [apiRun]: { policy: [] } } });
+    for (const run of ["first", "again"]) {
+      const r = await w.run();
+      assert.equal(r.status, 0, `${run}: ${r.output}`);
+      const s = w.read();
+      assert.deepEqual(s.buckets[consentBucket], scans, `${run}: the scans' bucket, its settings and policy`);
+      assert.deepEqual(s.roles[`${project}/consentFormsWriter`], writer, `${run}: the role`);
+      assert.deepEqual(s.accounts[apiRun], { policy: [] }, `${run}: api's service account`);
+      const touching = w.calls().filter((c) => c.some((a) => a.includes(consentBucket.slice("gs://".length)) || a.includes("consentFormsWriter") || a.includes("api-run")));
+      assert.deepEqual(touching, [], `${run}: no call names the scans' bucket, its role or api's service account`);
+      assert.ok(!w.calls().some((c) => c.includes("delete") || c.includes("rm")), `${run}: nothing is deleted`);
+    }
   });
 
   test("each upload service account is lent to its own organizer alone", async () => {
@@ -598,41 +608,14 @@ suite("bootstrap.sh", { concurrency: 4 }, () => {
     assert.deepEqual(s.accounts[uploadEvalSet].policy, [{ role: "roles/iam.serviceAccountTokenCreator", member: `user:${evalSetOrganizer}`, condition: "" }]);
   });
 
-  test("without api's service account the scans' bucket is made without its binding, and a run after the first apply grants it", async () => {
-    const w = world();
-    const r = await w.run();
-    assert.equal(r.status, 0, r.output);
-    assert.ok(!w.read().buckets[consentBucket].policy.some((b) => b.member.includes("api-run")));
-    assert.match(r.stdout, /Run this script again after the first apply, which makes api-run@/);
-
-    const s = w.read();
-    s.accounts[apiRun] = { policy: [] };
-    w.seed(s);
-    const again = await w.run();
-    assert.equal(again.status, 0, again.output);
-    assert.deepEqual(sorted(w.read().buckets[consentBucket].policy), sorted(consentPolicy));
-    assert.doesNotMatch(again.stdout, /Run this script again after the first apply/);
-  });
-
-  test("api's service account is the one the module names after api_service_name", async () => {
-    const w = world({ values: tfvars('api_service_name = "learn"') });
-    w.seed({ accounts: { [`learn-run@${project}.iam.gserviceaccount.com`]: { policy: [] } } });
-    assert.equal((await w.run()).status, 0);
-    assert.deepEqual(
-      w.read().buckets[consentBucket].policy.filter((b) => b.role === role("consentFormsWriter")).map((b) => b.member),
-      [`serviceAccount:learn-run@${project}.iam.gserviceaccount.com`],
-    );
-  });
-
   test("a person given as none has no binding, and one person who is both organizers lists the bucket once", async () => {
-    const w = applied();
-    assert.equal((await w.run({ BOOTSTRAP_EVAL_SET_ORGANIZER: "none", BOOTSTRAP_OPERATOR: "NONE" })).status, 0);
+    const w = world();
+    assert.equal((await w.run({ BOOTSTRAP_EVAL_SET_ORGANIZER: "NONE" })).status, 0);
     const s = w.read();
     assert.ok(!s.buckets[operatorBucket].policy.some((b) => b.member === `user:${evalSetOrganizer}`));
     assert.deepEqual(s.accounts[uploadEvalSet].policy, []);
-    assert.deepEqual(s.buckets[consentBucket].policy.map((b) => b.role).sort(), [role("consentFormsWriter"), owners.role].sort());
 
-    const both = applied();
+    const both = world();
     assert.equal((await both.run({ BOOTSTRAP_EVAL_SET_ORGANIZER: measureOrganizer.toUpperCase() })).status, 0);
     const policy = both.read().buckets[operatorBucket].policy.filter((b) => b.member === `user:${measureOrganizer}`);
     assert.deepEqual(sorted(policy), sorted([
@@ -642,26 +625,21 @@ suite("bootstrap.sh", { concurrency: 4 }, () => {
     ]));
   });
 
-  test("a run again leaves the buckets' policies alone, and brings back what drifted in their settings and access", async () => {
-    const w = applied();
+  test("a run again leaves the bucket's policy alone, and brings back what drifted in its settings and access", async () => {
+    const w = world();
     assert.equal((await w.run()).status, 0);
     const steady = await w.run();
     assert.equal(steady.status, 0, steady.output);
-    assert.ok(!w.calls().some((c) => c.includes("add-iam-policy-binding") && (c.includes(operatorBucket) || c.includes(consentBucket) || c.includes(uploadMeasure))), "nothing held as it is given is granted again");
+    assert.ok(!w.calls().some((c) => c.includes("add-iam-policy-binding") && (c.includes(operatorBucket) || c.includes(uploadMeasure))), "nothing held as it is given is granted again");
 
     const s = w.read();
     Object.assign(s.buckets[operatorBucket], { uniform: false, publicAccessPrevention: "inherited", softDelete: "7d", versioning: true, cors: [{ origin: ["*"] }], lifecycle: { lifecycle: { rule: [] } } });
-    Object.assign(s.buckets[consentBucket], { softDelete: "7d", lifecycle: lifecycle });
     s.buckets[operatorBucket].policy = s.buckets[operatorBucket].policy.map((b) =>
       b.member === `user:${measureOrganizer}` && b.role === "roles/storage.objectUser" ? { ...b, condition: "true" } : b,
     );
     s.buckets[operatorBucket].policy.push(
       { role: "roles/storage.legacyBucketReader", member: `projectViewer:${project}`, condition: "" },
       { role: "roles/storage.objectViewer", member: `serviceAccount:${uploadMeasure}`, condition: "" },
-    );
-    s.buckets[consentBucket].policy.push(
-      { role: "roles/storage.objectViewer", member: `serviceAccount:${apiRun}`, condition: "" },
-      { role: role("operatorBucketLister"), member: `user:${measureOrganizer}`, condition: "" },
     );
     s.accounts[uploadMeasure].policy.push(
       { role: "roles/iam.serviceAccountTokenCreator", member: `user:${evalSetOrganizer}`, condition: "" },
@@ -674,16 +652,13 @@ suite("bootstrap.sh", { concurrency: 4 }, () => {
     const after = w.read();
     const { policy: operatorHeld, ...operatorSettings } = after.buckets[operatorBucket];
     assert.deepEqual(operatorSettings, { project, location: "us-east4", storageClass: "STANDARD", uniform: true, publicAccessPrevention: "enforced", softDelete: "0", versioning: false, lifecycle, cors: null });
-    assert.equal(after.buckets[consentBucket].softDelete, "0");
-    assert.equal(after.buckets[consentBucket].lifecycle, null);
     assert.deepEqual(sorted(operatorHeld), sorted(operatorPolicy));
-    assert.deepEqual(sorted(after.buckets[consentBucket].policy), sorted(consentPolicy));
     assert.deepEqual(after.accounts[uploadMeasure].policy, [{ role: "roles/iam.serviceAccountTokenCreator", member: `user:${measureOrganizer}`, condition: "" }]);
     assert.deepEqual(makes(w.calls()), [], "a run again makes nothing");
   });
 
   test("a bucket the list names before others is found, though the list goes on after it", async () => {
-    const w = applied();
+    const w = world();
     assert.equal((await w.run()).status, 0);
     const r = await w.run({ STUB_LIST_PAUSE: "100" });
     assert.equal(r.status, 0, r.output);
@@ -702,15 +677,15 @@ suite("bootstrap.sh", { concurrency: 4 }, () => {
   });
 
   test("no address of a person is printed, not even in gcloud's error about a binding", async () => {
-    const ok = applied();
+    const ok = world();
     const r = await ok.run();
     assert.equal(r.status, 0, r.output);
     for (const address of [measureOrganizer, evalSetOrganizer, operator]) {
       assert.ok(!names(r.output, address), r.output);
     }
 
-    for (const failing of [`add-iam-policy-binding ${operatorBucket}`, `add-iam-policy-binding ${uploadEvalSet}`, `add-iam-policy-binding ${consentBucket}`]) {
-      const fresh = applied();
+    for (const failing of [`add-iam-policy-binding ${operatorBucket}`, `add-iam-policy-binding ${uploadEvalSet}`]) {
+      const fresh = world();
       const refused = await fresh.run({ STUB_FAIL: failing });
       assert.notEqual(refused.status, 0, `${failing} fails the run`);
       for (const address of [measureOrganizer, evalSetOrganizer, operator, billing]) {
@@ -724,11 +699,9 @@ suite("bootstrap.sh", { concurrency: 4 }, () => {
     const cases = [
       ["no measurement organizer", {}, { BOOTSTRAP_MEASURE_ORGANIZER: undefined }, /BOOTSTRAP_MEASURE_ORGANIZER is not set/],
       ["no eval-set organizer", {}, { BOOTSTRAP_EVAL_SET_ORGANIZER: undefined }, /BOOTSTRAP_EVAL_SET_ORGANIZER is not set/],
-      ["no operator", {}, { BOOTSTRAP_OPERATOR: "" }, /BOOTSTRAP_OPERATOR is not set/],
       ["an organizer that is not an address", {}, { BOOTSTRAP_MEASURE_ORGANIZER: "measure organizer" }, /BOOTSTRAP_MEASURE_ORGANIZER is neither the address of a Google account nor none/],
       ["no operator's bucket", { values: tfvars().replace(/^operator_bucket.*$/m, "") }, {}, /operator_bucket is not filled in yet/],
-      ["a scans' bucket of another form", { values: tfvars().replace(`"${project}-consent-forms"`, '"Consent Forms"') }, {}, /consent_forms_bucket is not of the form/],
-      ["one bucket for both", { values: tfvars().replace(`"${project}-consent-forms"`, `"${project}-operator"`) }, {}, /operator_bucket and consent_forms_bucket are one bucket/],
+      ["an operator's bucket of another form", { values: tfvars().replace(`"${project}-operator"`, '"Operator Files"') }, {}, /operator_bucket is not of the form/],
       ["the state bucket for the files", { values: tfvars().replace(`"${project}-operator"`, `"${project}-state"`) }, {}, /is the state bucket of backend\.hcl/],
     ];
     for (const [name, setup, env, message] of cases) {
@@ -745,9 +718,9 @@ suite("bootstrap.sh", { concurrency: 4 }, () => {
 
   // BREACH.md ends a person's access by a run again with their variable set to none.
   test("a run again with a person set to none takes back all they held, and keeps the others' access", async () => {
-    const w = applied();
+    const w = world();
     assert.equal((await w.run({ BOOTSTRAP_EVAL_SET_ORGANIZER: measureOrganizer })).status, 0);
-    const r = await w.run({ BOOTSTRAP_EVAL_SET_ORGANIZER: "none", BOOTSTRAP_OPERATOR: "none" });
+    const r = await w.run({ BOOTSTRAP_EVAL_SET_ORGANIZER: "none" });
     assert.equal(r.status, 0, r.output);
     const s = w.read();
     assert.deepEqual(sorted(s.buckets[operatorBucket].policy.filter((b) => b.member.startsWith("user:"))), sorted([
@@ -756,12 +729,11 @@ suite("bootstrap.sh", { concurrency: 4 }, () => {
     ]));
     assert.deepEqual(s.accounts[uploadEvalSet].policy, []);
     assert.deepEqual(s.accounts[uploadMeasure].policy.map((b) => b.member), [`user:${measureOrganizer}`]);
-    assert.deepEqual(s.buckets[consentBucket].policy.map((b) => b.role).sort(), [role("consentFormsWriter"), owners.role].sort());
-    assert.ok(!names(r.output, operator) && !names(r.output, measureOrganizer), r.output);
+    assert.ok(!names(r.output, measureOrganizer), r.output);
   });
 
   test("one person who is both organizers keeps both prefixes when one condition of theirs drifted", async () => {
-    const w = applied();
+    const w = world();
     assert.equal((await w.run({ BOOTSTRAP_EVAL_SET_ORGANIZER: measureOrganizer })).status, 0);
     const s = w.read();
     s.buckets[operatorBucket].policy.push({ role: "roles/storage.objectUser", member: `user:${measureOrganizer}`, condition: "true" });
@@ -775,7 +747,7 @@ suite("bootstrap.sh", { concurrency: 4 }, () => {
 
   test("a deleted or a former person taken back is named by neither address, in what is printed or in gcloud's error", async () => {
     const former = "former.organizer@example.com";
-    const w = applied();
+    const w = world();
     assert.equal((await w.run()).status, 0);
     const s = w.read();
     s.buckets[operatorBucket].policy.push({ role: "roles/storage.objectUser", member: `deleted:user:${former}?uid=123`, condition: "" });
@@ -786,9 +758,9 @@ suite("bootstrap.sh", { concurrency: 4 }, () => {
     assert.match(r.stdout, /roles\/storage\.objectUser of a deleted account: not named here, taken back/);
 
     const again = w.read();
-    again.buckets[consentBucket].policy.push({ role: "roles/storage.objectViewer", member: `user:${former}`, condition: "" });
+    again.buckets[operatorBucket].policy.push({ role: "roles/storage.objectViewer", member: `user:${former}`, condition: "" });
     w.seed(again);
-    const refused = await w.run({ STUB_FAIL: `remove-iam-policy-binding ${consentBucket}` });
+    const refused = await w.run({ STUB_FAIL: `remove-iam-policy-binding ${operatorBucket}` });
     assert.notEqual(refused.status, 0);
     assert.ok(!names(refused.output, former), refused.output);
     assert.match(refused.output, /<address>/);
@@ -817,21 +789,18 @@ suite("bootstrap.sh", { concurrency: 4 }, () => {
     assert.ok(!w.calls().some((c) => c.includes(operatorBucket) && (c.includes("update") || c.includes("add-iam-policy-binding") || c.includes("remove-iam-policy-binding"))));
   });
 
-  test("the project's owners keep each bucket, and the other bindings of a new bucket are taken back", async () => {
-    const w = applied();
+  test("the project's owners keep the bucket, and the other bindings of a new bucket are taken back", async () => {
+    const w = world();
     const r = await w.run();
     assert.equal(r.status, 0, r.output);
     const s = w.read();
-    for (const name of [operatorBucket, consentBucket]) {
-      const projects = s.buckets[name].policy.filter((b) => b.member.startsWith("project"));
-      assert.deepEqual(projects, [owners], name);
-    }
+    assert.deepEqual(s.buckets[operatorBucket].policy.filter((b) => b.member.startsWith("project")), [owners]);
     assert.match(r.stdout, /roles\/storage\.legacyObjectOwner of projectOwner:novatrail-test-0: not named here, taken back/);
     assert.match(r.stdout, /roles\/storage\.legacyBucketOwner of the project's owners\n/);
   });
 
   test("a bucket whose owners' binding is gone stops the script, and its refusal names nobody, in any case", async () => {
-    const w = applied();
+    const w = world();
     assert.equal((await w.run()).status, 0);
     const s = w.read();
     s.buckets[operatorBucket].policy = s.buckets[operatorBucket].policy.filter((b) => b.member !== `projectOwner:${project}`);
@@ -847,7 +816,7 @@ suite("bootstrap.sh", { concurrency: 4 }, () => {
   });
 
   test("a person's address given with capitals is hidden in gcloud's errors all the same", async () => {
-    const w = applied();
+    const w = world();
     const r = await w.run({ BOOTSTRAP_MEASURE_ORGANIZER: "Measure.Organizer@Example.com", STUB_FAIL: `add-iam-policy-binding ${operatorBucket}` });
     assert.notEqual(r.status, 0);
     assert.ok(!names(r.output, measureOrganizer), r.output);
@@ -855,14 +824,14 @@ suite("bootstrap.sh", { concurrency: 4 }, () => {
   });
 
   test("a person IAM spells with capitals is the same person: a run again takes back and grants nothing", async () => {
-    const w = applied();
+    const w = world();
     const capitals = { STUB_CAPITALS: "1" };
     assert.equal((await w.run(capitals)).status, 0);
     assert.ok(w.read().accounts[uploadMeasure].policy.some((b) => b.member === "user:Measure.Organizer@example.com"), "the stand-in spells the person with capitals");
     const r = await w.run(capitals);
     assert.equal(r.status, 0, r.output);
     assert.doesNotMatch(r.stdout, /taken back/);
-    const people = [operatorBucket, consentBucket, uploadMeasure, uploadEvalSet];
+    const people = [operatorBucket, uploadMeasure, uploadEvalSet];
     assert.ok(!w.calls().some((c) => (c.includes("add-iam-policy-binding") || c.includes("remove-iam-policy-binding")) && people.some((t) => c.includes(t))), "nothing held is taken back or granted again");
 
     const s = w.read();

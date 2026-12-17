@@ -38,7 +38,6 @@ variables {
   workload_identity_pool_id  = "acme-ci"
   github_oidc_subject_prefix = "repo:acme@555/platform@777"
   operator_bucket            = "acme-learning-1-operator"
-  consent_forms_bucket       = "acme-learning-1-consent-forms"
   deploy_environment         = "acme-api"
   hosting_environment        = "acme-site"
   operator_email             = "operator@example.org"
@@ -83,13 +82,6 @@ run "a_copy_signs_in_and_publishes_under_its_own_names" {
   assert {
     condition     = one([for e in google_cloud_run_v2_service.api[0].template[0].containers[0].env : e.value if e.name == "API_APP_ORIGIN"]) == "https://acme-learning-1.web.app"
     error_message = "The copy's api answers CORS for the copy's own site."
-  }
-
-  assert {
-    condition = alltrue([for env in [google_cloud_run_v2_service.api[0].template[0].containers[0].env, google_cloud_run_v2_job.api["sweep"].template[0].template[0].containers[0].env, google_cloud_run_v2_job.api["check"].template[0].template[0].containers[0].env] :
-      one([for e in env : e.value if e.name == "API_CONSENT_FORMS_BUCKET"]) == "acme-learning-1-consent-forms"
-    ])
-    error_message = "The copy's api, its sweep and its check are told the copy's own bucket of the scans."
   }
 
   assert {

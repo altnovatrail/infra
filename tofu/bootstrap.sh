@@ -5,17 +5,19 @@
 # configuration is applied as and what that identity may do, the three custom roles the
 # configuration grants, and the pool github-eval with its provider, which the eval jobs of modules
 # and tutor read the keys for eval through. It also makes and keeps the operator's
-# bucket and the bucket of the scans of consents: their settings and lifecycle rules, the custom
-# roles granted in them, the two upload service accounts and the whole policy of each bucket.
-# Everything else is the configuration's, and CI applies it.
+# bucket: its settings and lifecycle rules, the custom roles granted in it, the two upload service
+# accounts and the whole policy of the bucket. Everything else is the configuration's, and CI
+# applies it.
 #
 # Safe to run again: every step looks before it makes, and what is written here is brought back
 # where it has drifted — the provider's condition, the custom roles' permissions, what the
 # identity holds on the project, the state bucket and the billing account, and who may borrow it,
-# the two buckets' settings, rules and policies, and who may sign as an upload service account.
+# the operator's bucket's settings, rules and policy, and who may sign as an upload service account.
 # What the identity holds and this script does not name is taken back, and so are Owner and Editor
-# from every service account of the project, and whatever else the buckets' and the upload
-# service accounts' policies hold.
+# from every service account of the project, and whatever else the operator's bucket's and the
+# upload service accounts' policies hold. A bucket, a custom role or a service account it does not
+# name, and the policy of each, it leaves as they are, and it deletes nothing: what it no longer
+# names stays until the operator deletes it by hand.
 #
 # It reads the deployment's values from production.auto.tfvars and backend.hcl beside it, so that
 # each is written in one place, and prints at the end the two lines a workflow needs before it can
@@ -149,9 +151,6 @@ subject_prefix="$(hcl_value github_oidc_subject_prefix "$tfvars")"
 currency="$(hcl_value budget_currency "$tfvars")"
 bucket="$(hcl_value bucket "$backend")"
 operator_bucket="$(hcl_value operator_bucket "$tfvars")"
-consent_forms_bucket="$(hcl_value consent_forms_bucket "$tfvars")"
-api_service_name="$(hcl_value api_service_name "$tfvars")"
-api_service_name="${api_service_name:-api}"
 
 require project_id "$project" '^[a-z][a-z0-9-]{4,28}[a-z0-9]$'
 require region "$region" '^[a-z]+-[a-z]+[0-9]+$'
@@ -160,15 +159,10 @@ require github_oidc_subject_prefix "$subject_prefix" '^repo:[^/@:]+@[0-9]+/[^/@:
 require budget_currency "$currency" '^[A-Z]{3}$'
 require bucket "$bucket" '^[a-z0-9][a-z0-9_.-]{1,61}[a-z0-9]$'
 require operator_bucket "$operator_bucket" '^[a-z0-9][a-z0-9_.-]{1,61}[a-z0-9]$'
-require consent_forms_bucket "$consent_forms_bucket" '^[a-z0-9][a-z0-9_.-]{1,61}[a-z0-9]$'
-require api_service_name "$api_service_name" '^[a-z][a-z0-9-]{0,18}[a-z0-9]$'
 
-# Three buckets of three purposes: the state, the organizers' files and the scans that only the
-# operator lists. One name for two would put the policy written for one over the other's files.
-[[ "$operator_bucket" != "$consent_forms_bucket" ]] || fail "operator_bucket and consent_forms_bucket are one bucket, ${operator_bucket}: the organizers would list the names of the scans"
-for named in "$operator_bucket" "$consent_forms_bucket"; do
-    [[ "$named" != "$bucket" ]] || fail "the bucket ${named} of ${tfvars##*/} is the state bucket of ${backend##*/}: learners' files are not kept beside the state"
-done
+# Two buckets of two purposes: the state and the organizers' files. One name for both would put the
+# operator's bucket's policy over the state.
+[[ "$operator_bucket" != "$bucket" ]] || fail "the bucket ${operator_bucket} of ${tfvars##*/} is the state bucket of ${backend##*/}: learners' files are not kept beside the state"
 
 # The numbers GitHub gives the owner and the repository, which nobody else can take over as a name
 # can be: repo:OWNER@OWNER_ID/NAME@REPOSITORY_ID.
@@ -211,12 +205,12 @@ done
 billing="${TF_VAR_billing_account:-}"
 [[ "$billing" =~ ^[0-9A-Z]{6}-[0-9A-Z]{6}-[0-9A-Z]{6}$ ]] || fail "TF_VAR_billing_account is not set, or is not the id of a billing account, which reads like 01ABCD-234567-89EFGH"
 
-# The people who hold the operator's buckets, each a Google account by a variable of its own, never
-# by a file of the repository: the measurement organizer, the eval-set organizer, and the
-# operator, who lists and reads the scans of consents. A variable not set is a refusal, since a run
-# from a shell that lacks it would take that person's access away; none means no binding for them.
-# One person may be all three. The address of the alerts, TF_VAR_operator_email, is
-# not reused: it may be a list, not an account. An address is never printed, not even in a refusal.
+# The people who hold the operator's bucket, each a Google account by a variable of its own, never
+# by a file of the repository: the measurement organizer and the eval-set organizer. A variable not
+# set is a refusal, since a run from a shell that lacks it would take that person's access away;
+# none means no binding for them. One person may be both. The address of the alerts,
+# TF_VAR_operator_email, is not reused: it may be a list, not an account. An address is never
+# printed, not even in a refusal.
 person() {
     local name="$1" who="$2" value
     [[ -n "${!name:-}" ]] || fail "${name} is not set: the address of the ${who}'s Google account, or none for no binding"
@@ -227,7 +221,6 @@ person() {
 }
 measure_organizer="$(person BOOTSTRAP_MEASURE_ORGANIZER "measurement organizer")"
 eval_set_organizer="$(person BOOTSTRAP_EVAL_SET_ORGANIZER "eval-set organizer")"
-operator="$(person BOOTSTRAP_OPERATOR operator)"
 
 service_account="infra-config@${project}.iam.gserviceaccount.com"
 
@@ -284,21 +277,13 @@ sign_in_permissions=(
     firebaseauth.users.delete
 )
 
-# The roles of the operator's bucket and of the scans' bucket, which this script alone grants, in
-# the buckets' own policies. Each organizer lists the whole operator's bucket, as a list is granted
-# on the bucket and no condition on names narrows it; what they read, write and erase,
-# roles/storage.objectUser grants them under a condition on their prefixes.
+# The roles of the operator's bucket, which this script alone grants, in the bucket's own policy.
+# Each organizer lists the whole bucket, as a list is granted on the bucket and no condition on
+# names narrows it; what they read, write and erase, roles/storage.objectUser grants them under a
+# condition on their prefixes.
 lister_role=operatorBucketLister
 lister_permissions=(
     storage.objects.list
-)
-
-# api's own identity on the scans' prefix: it puts each scan under a new name and erases one by a
-# name from its database, and reads and lists none; an insert that overwrites nothing needs no more.
-consent_writer_role=consentFormsWriter
-consent_writer_permissions=(
-    storage.objects.create
-    storage.objects.delete
 )
 
 # What an upload link may do, as the upload service account that signs it: put a new object under
@@ -490,9 +475,6 @@ custom_role "$sign_in_role" "Manages api's users of sign-in" \
 custom_role "$lister_role" "Lists the operator's bucket" \
     "Lists the names of the objects of the operator's bucket, and reads none of them." \
     "${lister_permissions[@]}"
-custom_role "$consent_writer_role" "Writes api's scans of consents" \
-    "Creates and erases the scans of consents under api's prefix, and reads and lists none." \
-    "${consent_writer_permissions[@]}"
 custom_role "$uploader_role" "Uploads to the operator's bucket" \
     "Creates new objects under an organizer's upload prefixes, and reads, overwrites and erases none." \
     "${uploader_permissions[@]}"
@@ -700,10 +682,10 @@ retry gcloud iam service-accounts add-iam-policy-binding "$service_account" \
     --project="$project" --member="$borrower" --role=roles/iam.workloadIdentityUser --quiet
 echo "    ${borrower##*/subject/}"
 
-# -- the operator's buckets -------------------------------------------------------
+# -- the operator's bucket --------------------------------------------------------
 #
 # The policy of a bucket is one resource, and the configuration would grant it at each apply of CI,
-# so the buckets and all their access are made here, as the pools and the custom roles are.
+# so the bucket and all its access are made here, as the pools and the custom roles are.
 
 # A member of a policy as the script names it in what it prints: a person by what they are, never
 # by their address, also once their account is deleted.
@@ -820,8 +802,6 @@ data_bucket() {
     ensure data_bucket_exists make_data_bucket
     location="$(retry_read gcloud storage buckets describe "gs://${at_bucket}" --format='value(location)')"
     [[ "${location,,}" == "${region,,}" ]] || fail "the bucket gs://${at_bucket} is in ${location:-no place shown}, not in ${region}: a bucket's place cannot change, so move its files to a bucket made anew in the region, by hand"
-    local -a rules=(--clear-lifecycle)
-    [[ -z "$lifecycle" ]] || rules=(--lifecycle-file="$lifecycle")
     retry gcloud storage buckets update "gs://${at_bucket}" \
         --default-storage-class=STANDARD \
         --uniform-bucket-level-access \
@@ -829,9 +809,9 @@ data_bucket() {
         --clear-soft-delete \
         --no-versioning \
         --clear-cors \
-        "${rules[@]}"
+        --lifecycle-file="$lifecycle"
     echo "    in ${region}, Standard, uniform access, public access prevented, no soft delete, no versions, no CORS"
-    if [[ -n "$lifecycle" ]]; then echo "    its lifecycle rules"; else echo "    no lifecycle rule"; fi
+    echo "    its lifecycle rules"
 }
 
 # Rules of one action hold where any of them matches, and a rule's conditions where all of them do.
@@ -853,10 +833,7 @@ cat > "$work/lifecycle.json" << 'LIFECYCLE'
 }
 LIFECYCLE
 
-# The scans have no rule: a scan's period is its consent's and five years, and api's sweep
-# erases it.
 data_bucket "$operator_bucket" "$work/lifecycle.json"
-data_bucket "$consent_forms_bucket" ""
 
 # The service accounts an upload link is signed as, one per organizer, so that one's link does not
 # reach the other's prefixes. Each holds nothing on the project, and its own policy lends it to
@@ -895,22 +872,8 @@ upload_account() {
 upload_account upload-measure "$measure_organizer" "measurement organizer"
 upload_account upload-eval-set "$eval_set_organizer" "eval-set organizer"
 
-# api's identity is the configuration's, made by the first apply. Until then the scans' bucket is
-# made without its binding, and the script is run again after that apply. A look that fails for
-# another reason than that it is not there is tried again, and stops the script if it keeps failing:
-# read as no identity, it would take api's right away.
-api_account="${api_service_name}-run@${project}.iam.gserviceaccount.com"
-api_exists=true
-if ! gcloud iam service-accounts describe "$api_account" --project="$project" > /dev/null 2> "$work/api-error"; then
-    if grep -q NOT_FOUND "$work/api-error"; then
-        api_exists=false
-    else
-        retry_read gcloud iam service-accounts describe "$api_account" --project="$project" > /dev/null
-    fi
-fi
-
 custom="projects/${project}/roles"
-# Each bucket keeps one of the bindings Cloud Storage gives a new bucket: the project's owners, as
+# The bucket keeps one of the bindings Cloud Storage gives a new bucket: the project's owners, as
 # legacyBucketOwner. The basic role Owner holds no storage.buckets.get, update, getIamPolicy or
 # setIamPolicy of its own, only through this binding, so a policy without it would shut out whoever
 # runs this script, the operator, who could then neither keep the bucket nor give its access back.
@@ -940,21 +903,6 @@ operator_bindings+=(
 echo "==> who holds gs://${operator_bucket}"
 keep_policy bucket "$operator_bucket" "${operator_bindings[@]}"
 
-consent_bindings=("$owners")
-if [[ "$operator" == none ]]; then
-    echo "    the operator: none, so nobody reads the scans"
-else
-    consent_bindings+=("$(binding roles/storage.objectViewer "user:${operator}" "" "" "roles/storage.objectViewer of the operator")")
-fi
-if [[ "$api_exists" == true ]]; then
-    consent_bindings+=("$(binding "${custom}/${consent_writer_role}" "serviceAccount:${api_account}" "$(under "$consent_forms_bucket" consent-forms/)" "consent-forms" "${consent_writer_role} of ${api_account}, under consent-forms/")")
-fi
-echo "==> who holds gs://${consent_forms_bucket}"
-keep_policy bucket "$consent_forms_bucket" "${consent_bindings[@]}"
-if [[ "$api_exists" == false ]]; then
-    echo "    ${api_account} is not there yet: the first apply makes it, and this script, run again after it, grants it ${consent_writer_role}"
-fi
-
 provider="projects/${project_number}/locations/global/workloadIdentityPools/${pool}/providers/github"
 
 eval_summary=""
@@ -964,14 +912,6 @@ if ((${#eval_repository_ids[@]})); then
 GCP_EVAL_WORKLOAD_IDENTITY_PROVIDER=projects/${project_number}/locations/global/workloadIdentityPools/${eval_pool}/providers/github
 
 "
-fi
-
-api_summary=""
-if [[ "$api_exists" == false ]]; then
-    api_summary="
-
-Run this script again after the first apply, which makes ${api_account}: until then api
-may not write the scans of consents to gs://${consent_forms_bucket}."
 fi
 
 cat << SUMMARY
@@ -984,5 +924,5 @@ GCP_CONFIG_SERVICE_ACCOUNT=${service_account}
 ${eval_summary}Left to do once, in the repository's settings rather than here: the environment
 ${config_environment}, which only main may run in, and its secrets TF_VAR_billing_account,
 the same id this script was given, and TF_VAR_operator_email, without which no alert is made and no contact
-gets Google's security letters.${api_summary}
+gets Google's security letters.
 SUMMARY
