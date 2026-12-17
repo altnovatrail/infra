@@ -57,15 +57,6 @@ locals {
   # Every secret of api a volume may name, by its id.
   api_secrets = merge(google_secret_manager_secret.api_job, google_secret_manager_secret.api_service)
 
-  # The store of the scans of the parents' consent forms: the bucket bootstrap.sh makes, and api's
-  # prefix in it, under which bootstrap.sh grants api's service account the right to create and
-  # erase objects. api takes the prefix only with its slash at the end (README api).
-  consent_forms_prefix = "consent-forms/"
-  consent_forms = {
-    API_CONSENT_FORMS_BUCKET = var.consent_forms_bucket
-    API_CONSENT_FORMS_PREFIX = local.consent_forms_prefix
-  }
-
   # The origin app is served at, the one api answers CORS for: the default site, named after the
   # project.
   app_origin = "https://${google_firebase_hosting_site.app.site_id}.web.app"
@@ -185,16 +176,6 @@ resource "google_cloud_run_v2_service" "api" {
         content {
           name  = "API_ANTHROPIC_KEY_FILE"
           value = "${local.anthropic_key_dir}/${local.anthropic_key_file}"
-        }
-      }
-
-      # Where serve puts a parent's scan of a consent form, and erases it.
-      dynamic "env" {
-        for_each = local.consent_forms
-
-        content {
-          name  = env.key
-          value = env.value
         }
       }
 
@@ -350,17 +331,12 @@ resource "google_cloud_run_v2_job" "api" {
         # A job of the check checks the facts, the rung, the mode of reading and the catalog's list
         # the revision will run with: the same rung, mode and list, and the facts at the same path.
         # It reads no key, as api check does not.
-        # The store of the scans goes to a job that opens it, and to a job of the check, which checks
-        # it as the revision will take it.
         dynamic "env" {
-          for_each = merge(
-            each.value.deploy == "check" ? merge({
-              API_ADMISSION_RUNG       = local.admission_rung
-              API_ADMISSION_FACTS_FILE = local.admission_path
-              API_READING_MODE         = local.reading_mode
-            }, local.catalog) : {},
-            each.value.deploy == "check" || each.value.consent_forms ? local.consent_forms : {},
-          )
+          for_each = each.value.deploy == "check" ? merge({
+            API_ADMISSION_RUNG       = local.admission_rung
+            API_ADMISSION_FACTS_FILE = local.admission_path
+            API_READING_MODE         = local.reading_mode
+          }, local.catalog) : {}
 
           content {
             name  = env.key

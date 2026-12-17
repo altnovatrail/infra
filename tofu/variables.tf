@@ -171,14 +171,13 @@ variable "api_image" {
 }
 
 variable "api_jobs" {
-  description = "api's jobs, by name: the arguments of the command each runs, the secrets it reads as files, by the variable api reads each from and the secret's id, how long it may take, whether it opens the store of the scans of consent forms — the bucket consent_forms_bucket and api's prefix in it —, for a job that runs by the clock its schedule in cron's form, UTC, every day and no longer than 3000s a run, and for a job the deployment runs its part in it: check, before the migrations; migrate; or after, once the new revision takes all traffic. A job of the check is told the store as the service is, whatever it says. Only commands api's release has go here."
+  description = "api's jobs, by name: the arguments of the command each runs, the secrets it reads as files, by the variable api reads each from and the secret's id, how long it may take, for a job that runs by the clock its schedule in cron's form, UTC, every day and no longer than 3000s a run, and for a job the deployment runs its part in it: check, before the migrations; migrate; or after, once the new revision takes all traffic. Only commands api's release has go here."
   type = map(object({
-    args          = list(string)
-    secrets       = optional(map(string), {})
-    timeout       = optional(string, "600s")
-    consent_forms = optional(bool, false)
-    schedule      = optional(string)
-    deploy        = optional(string)
+    args     = list(string)
+    secrets  = optional(map(string), {})
+    timeout  = optional(string, "600s")
+    schedule = optional(string)
+    deploy   = optional(string)
   }))
   nullable = false
 
@@ -188,10 +187,9 @@ variable "api_jobs" {
   # each deployment. sweep is the daily pass that finishes the deletions a request left and deletes
   # what is past its term: by the clock, at 09:00 UTC, night in every time zone of the US, where the
   # platform's learners are. A pass runs 9 minutes at most, sweep's -for, and reads what
-  # serve opens: the pooler's strings, the service's own secrets, and the store of the scans of
-  # consent forms, whose scans past their term it erases. after is the pass the deployment runs once
-  # the new revision takes all traffic: it closes "unchecked" what is open on packages the image no
-  # longer gives. It reads api's pooler's string alone, the service's own
+  # serve opens: the pooler's strings, the service's own secrets. after is the pass the deployment
+  # runs once the new revision takes all traffic: it closes "unchecked" what is open on packages the
+  # image no longer gives. It reads api's pooler's string alone, the service's own
   # secret, and the packages at the image's API_PACKAGES_DIR, and its pass runs 9 minutes at most,
   # as sweep's does.
   default = {
@@ -216,10 +214,9 @@ variable "api_jobs" {
       }
     }
     sweep = {
-      args          = ["sweep"]
-      schedule      = "0 9 * * *"
-      timeout       = "900s"
-      consent_forms = true
+      args     = ["sweep"]
+      schedule = "0 9 * * *"
+      timeout  = "900s"
       secrets = {
         API_DATABASE_URL         = "api-database-url"
         API_OPENFGA_DATABASE_URL = "api-openfga-database-url"
@@ -391,8 +388,8 @@ variable "api_anthropic_key_version" {
   }
 }
 
-# The operator's buckets. bootstrap.sh makes both and holds all their access, with the
-# operator's rights; the configuration makes neither and grants nothing in them.
+# The operator's bucket. bootstrap.sh makes it and holds all its access, with the operator's
+# rights; the configuration neither makes it nor grants anything in it.
 
 variable "operator_bucket" {
   description = "The operator's bucket of Cloud Storage: the files of the samples page, their forms and the organizers' records and reports. bootstrap.sh reads it from the same file of values and makes it in the region; the configuration does not use it, and takes it here so that a plan reads the file without a warning and checks the name's form. The platform's is novatrail-operator. Bucket names are global."
@@ -401,21 +398,6 @@ variable "operator_bucket" {
   validation {
     condition     = can(regex("^[a-z0-9][a-z0-9_.-]{1,61}[a-z0-9]$", var.operator_bucket))
     error_message = "operator_bucket is the name of a bucket: 3 to 63 lowercase letters, digits, dots, hyphens and underscores, starting and ending with a letter or a digit."
-  }
-}
-
-variable "consent_forms_bucket" {
-  description = "The bucket of the scans of the parents' consent forms, which api puts there from app under its prefix consent-forms/. bootstrap.sh reads it from the same file of values, makes it in the region and grants api's service account the right to create and erase objects under the prefix, once the first apply has made that account. The configuration names it and the prefix to api's service, to the jobs of the check and to the jobs whose consent_forms is true, sweep among them. The platform's is novatrail-consent-forms. Bucket names are global."
-  type        = string
-
-  validation {
-    condition     = can(regex("^[a-z0-9][a-z0-9_.-]{1,61}[a-z0-9]$", var.consent_forms_bucket))
-    error_message = "consent_forms_bucket is the name of a bucket: 3 to 63 lowercase letters, digits, dots, hyphens and underscores, starting and ending with a letter or a digit."
-  }
-
-  validation {
-    condition     = var.consent_forms_bucket != var.operator_bucket
-    error_message = "consent_forms_bucket is not operator_bucket: in one bucket the organizers would list the names of the scans."
   }
 }
 

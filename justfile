@@ -327,10 +327,10 @@ _tf-roles:
 
 # Run once, by someone who may make projects and link them to the billing account, with
 # TF_VAR_billing_account set and tofu/production.auto.tfvars and tofu/backend.hcl filled in; again
-# whenever the script changes, before the merge that needs it. BOOTSTRAP_MEASURE_ORGANIZER,
-# BOOTSTRAP_EVAL_SET_ORGANIZER and BOOTSTRAP_OPERATOR give the people of the operator's buckets, an
-# address or none each; one not set stops the script.
-# Make the project, its state bucket, the federated pool, the identity CI applies the configuration as, and the operator's buckets
+# whenever the script changes, before the merge that needs it. BOOTSTRAP_MEASURE_ORGANIZER and
+# BOOTSTRAP_EVAL_SET_ORGANIZER give the people of the operator's bucket, an address or none each;
+# one not set stops the script.
+# Make the project, its state bucket, the federated pool, the identity CI applies the configuration as, and the operator's bucket
 bootstrap:
     bash {{ quote(tofu_dir) }}/bootstrap.sh
 
