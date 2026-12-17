@@ -543,7 +543,7 @@ suite("bootstrap.sh", { concurrency: 4 }, () => {
       lifecycle,
       cors: null,
     });
-    assert.deepEqual(Object.keys(s.buckets).sort(), [operatorBucket, `gs://${project}-state`].sort(), "no bucket of scans is made");
+    assert.deepEqual(Object.keys(s.buckets).sort((a, b) => a.localeCompare(b)), [operatorBucket, `gs://${project}-state`].sort((a, b) => a.localeCompare(b)), "no bucket of scans is made");
   });
 
   test("the custom roles of the bucket hold exactly their permissions, and none of them reads an object", async () => {
