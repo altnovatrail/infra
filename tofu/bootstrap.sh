@@ -817,7 +817,8 @@ data_bucket() {
 # Rules of one action hold where any of them matches, and a rule's conditions where all of them do.
 # The files of a session are erased by their age, as nobody rewrites one; what an organizer may
 # rewrite, by the Custom-Time the organizer's tool sets: two years are at least 730 days and five
-# years at most 1827, and the link adds up to half a day to the session.
+# years at most 1827, and the link adds up to half a day to the session. The operator's log of the
+# requests about data, requests/, is written once, when a request is answered, and kept a year.
 cat > "$work/lifecycle.json" << 'LIFECYCLE'
 {
   "lifecycle": {
@@ -827,7 +828,8 @@ cat > "$work/lifecycle.json" << 'LIFECYCLE'
       { "action": { "type": "Delete" }, "condition": { "daysSinceCustomTime": 1827, "matchesPrefix": ["measure/forms/", "child/forms/"] } },
       { "action": { "type": "Delete" }, "condition": { "age": 364, "matchesPrefix": ["eval-set/samples/"] } },
       { "action": { "type": "Delete" }, "condition": { "age": 364, "matchesPrefix": ["eval-set/forms/"] } },
-      { "action": { "type": "Delete" }, "condition": { "daysSinceCustomTime": 364, "matchesPrefix": ["eval-set/forms/"] } }
+      { "action": { "type": "Delete" }, "condition": { "daysSinceCustomTime": 364, "matchesPrefix": ["eval-set/forms/"] } },
+      { "action": { "type": "Delete" }, "condition": { "age": 365, "matchesPrefix": ["requests/"] } }
     ]
   }
 }

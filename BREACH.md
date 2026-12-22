@@ -1,22 +1,21 @@
 # What to do in a data breach
 
-This is the operator's written procedure for a breach of learners' data. It says what counts as a breach, how to cut the access, where to look, whom to tell and by when, and what to write down. Why it is built this way is in [docs/decisions.md](docs/decisions.md), and every fact about a law or a provider below cites its record in [docs/sources.md](docs/sources.md).
+This is the operator's written procedure for a breach of learners' data. It says what counts as a breach, how to cut the access, where to look, whom to tell and by when, and what to write down. Why it is built this way is in [docs/decisions.md](docs/decisions.md). Every fact about a law or a provider below cites its record: `sources 9.2` is in [docs/sources.md](docs/sources.md), and `sources 10.6 spec` is in `spec/docs/sources.md`. A request about somebody's data with no breach behind it is [DATA-REQUESTS.md](DATA-REQUESTS.md).
 
 It has two parts:
 
 - **Part 1** fits any copy of the platform, the platform's own project `novatrail` among them: the platform's data, its access and its logs are the same in every copy. If you run a copy ([SELF-HOSTING.md](SELF-HOSTING.md)), read your own project, region and Neon project wherever this part names the platform's.
-- **Part 2** is the operator of `novatrail`, ALT EdTech LLC, a Texas company: the laws that bind it and their deadlines. The operator of a copy writes their own part 2, from the laws that bind them. Part 2 here is no legal advice to anyone else.
+- **Part 2** is the operator of `novatrail`, ALT EdTech LLC, a Texas company: whom it tells, by when and in what words, by the strictest of the US states' laws and by the GDPR. The operator of a copy writes their own part 2, from the laws that bind them. Part 2 here is no legal advice to anyone else.
 
 **Who keeps it.** The operator keeps it and decides by it. The operator reviews it:
 
 - in the closing task of every epic of `infra` (RUN.md);
 - after every breach;
-- before a new group of learners: the first child, a new country (`api countries allow`), the first learner from the EU, the EEA or the United Kingdom;
-- before the platform has 250 learners, since the attorney general's threshold counts Texas residents and the platform does not know a learner's state.
+- before a new group of learners: the first child outside the author's family, a new country (`api countries allow`), the first learner from the EU, the EEA or the United Kingdom.
 
 A task of `infra` that changes what part 1 names keeps part 1 true in the same change: a place of learners' data, a secret, a right, a log.
 
-> **Status, 2026-11-17.** Nobody has gone through it in a real breach. Only the author learns on the platform; the other adults the operator lets in by a code of `api invite` may learn from 2026-11-28 at the earliest, and no children learn. The operator's bucket and the bucket of the scans stand on the project since 2026-11-13 and were checked there from 2026-11-13 to 2026-11-17; no upload link has gone to an adult yet. The reads of the secrets are audited, and their entries were read on the project on 2026-11-17.
+> **Status, 2026-12-22.** Nobody has gone through it in a real breach. The author learns on the platform, with the adults the operator lets in by a code of `api invite`; of children, only those of the author's family do. The addresses of the authorities in part 2 were read on 2026-12-22; nothing was sent to any of them.
 
 ## Part 1. Any copy
 
@@ -36,12 +35,13 @@ You learn of it from:
 
 | Where | What of learners | What opens it |
 |---|---|---|
-| Neon, the project's branch `production`: the database `api` and the store of OpenFGA, the database `openfga`, with Neon's history window, which keeps earlier states for restores | the account — its ID, the sign-in service's UID, the owner's statement that they are an adult, the PIN's hash —, the consents, the profiles, the attempts, the learner model ([`api` v0.1.22](https://github.com/altnovatrail/api/blob/v0.1.22/docs/architecture.md)), and, for a profile whose keeping of works is switched on, its stored works — the history of writing and the picture of the strokes of handwriting or of a drawing, the last one of each attempt, from `api` v0.1.39 | the passwords of the Neon roles, inside four connection strings; the operator's Neon account |
+| Neon, the project's branch `production`: the database `api` and the store of OpenFGA, the database `openfga`, with Neon's history window, which keeps earlier states for restores | the account — its ID, the sign-in service's UID, the owner's statement that they are an adult, the PIN's hash —, the consents and what stays of a child's consent after it ends, the profiles, the attempts, the lesson runs, the goals, the learner model and the history of its map, the portrait's letters, the problem reports with the words an adult wrote ([`api` v0.1.106](https://github.com/altnovatrail/api/blob/v0.1.106/docs/architecture.md)), and, for a profile whose keeping of works is switched on, its stored works — the history of writing and the picture of the strokes of handwriting or of a drawing, the last one of each attempt | the passwords of the Neon roles, inside four connection strings; the operator's Neon account |
 | Secret Manager: `api-database-url` and `api-openfga-database-url`, the pooler's strings, and `api-migrate-database-url` and `api-migrate-openfga-database-url`, the direct ones | the four connection strings | `api-run`, the account the service and every job of `api` run as; `api-deploy`, which may run the jobs as `api-run`, from the GitHub environment `production` alone (`tofu/identities.tf`); the operator's own Google account, in Cloud Shell; `infra-config`, which CI applies the configuration as, administers Secret Manager (`tofu/bootstrap.sh`) |
-| Firebase Authentication, in the same project | the email of each owner's Google account, by UID | `api-run`, by the role `signInUsers`: it reads, updates and deletes users; the operator, in the Firebase console |
-| the operator's bucket, `operator_bucket` of `tofu/production.auto.tfvars` (`novatrail-operator` on the platform), in the project's region | the files of the samples page — samples of handwriting of adults and children —, the scans of their forms, which carry names and signatures, the organizers' records and the runner's reports | the measurement organizer, who reads, writes and erases under `measure/` and `child/`, and the eval-set organizer, under `eval-set/`, each by their Google account; both list the names in the whole bucket; `upload-measure` and `upload-eval-set`, which only create objects under the upload prefixes: an upload page signed as one of them lets whoever holds it upload, not read, for at most 12 hours; `infra-config`, which reads, writes and erases every object and may change the bucket's policy through `roles/firebase.admin`, and may run a Cloud Run job as any service account of the project; the project's owners, through `legacyBucketOwner`, who list the names, create and erase objects and may change the bucket's policy, so give themselves a read |
+| Firebase Authentication, in the same project | the email, the name and the picture of each owner's Google account, by UID, and of whoever signed in and made no account, for 30 days | `api-run`, by the role `signInUsers`: it reads, updates and deletes users; the operator, in the Firebase console |
+| the operator's bucket, `operator_bucket` of `tofu/production.auto.tfvars` (`novatrail-operator` on the platform), in the project's region | the files of the samples page — samples of handwriting of adults and children —, the scans of their forms, which carry names and signatures, the organizers' records and the runner's reports; under `requests/`, the operator's log of the requests about data, which names nobody | the measurement organizer, who reads, writes and erases under `measure/` and `child/`, and the eval-set organizer, under `eval-set/`, each by their Google account; both list the names in the whole bucket; `upload-measure` and `upload-eval-set`, which only create objects under the upload prefixes: an upload page signed as one of them lets whoever holds it upload, not read, for at most 12 hours; `infra-config`, which reads, writes and erases every object and may change the bucket's policy through `roles/firebase.admin`, and may run a Cloud Run job as any service account of the project; the project's owners, through `legacyBucketOwner`, who list the names, create and erase objects and may change the bucket's policy, so give themselves a read |
 | on the platform alone, until the operator deletes it (Д38): the bucket `novatrail-consent-forms`, beside the operator's bucket, which neither `bootstrap.sh` nor the configuration keeps any more | whatever scans of parents' consent forms an earlier `api` put there, under `consent-forms/`; `api` writes there no more, since a parent's consent is the owner's mark | `api-run`, by the custom role `consentFormsWriter`, which creates and erases under `consent-forms/` and reads none; the operator, who reads and lists them by their Google account; `infra-config`, as for the operator's bucket; the project's owners, as for the operator's bucket |
-| Anthropic, the provider of platform AI, where the deployment opens it | what goes to the AI for a call: the work — a picture, a crop or a text, the photo of a page of a task from paper and the learner's words about the page among them — and the task's data, never an identifier, a pseudonym or the adult's data. On `novatrail` the organization keeps them "On · 30 days", the provider's usual retention, deletion within 30 days (sources 2.9 spec), which the privacy policy `api` serves tells the adult, version 4 and from 2026-11-28 version 5, which also names the photo of a page: the author's work, and from 2026-11-28 that of the other adults the operator lets in | Anthropic; whoever holds the organization at Anthropic. The key `api-anthropic-key` in Secret Manager calls the models and spends by the workspace's limit: `api-run` reads it, as do `infra-config` and the operator, as for the connection strings |
+| Anthropic, the provider of platform AI, where the deployment opens it | what goes to the AI for a call: the work — a picture, a crop or a text, the photo of a page of a task from paper and the learner's words about the page among them — and the task's data, never an identifier, a pseudonym or the adult's data. On `novatrail` the organization keeps them "On · 30 days", the provider's usual retention, deletion within 30 days (sources 2.9 spec), as the privacy policy tells the adult. Only the works of adults go there while the deployment's facts admit adults alone | Anthropic; whoever holds the organization at Anthropic. The key `api-anthropic-key` in Secret Manager calls the models and spends by the workspace's limit: `api-run` reads it, as do `infra-config` and the operator, as for the connection strings |
+| the operator's mailbox, Gmail, outside the project | the letters people write to the operator and the answers, kept a year: the sender's email address, and what they wrote | the operator's Google account of that mailbox |
 | the platform's logs | no learner's identifier or IP address and no content: the request logs are excluded, and the log of `api` holds neither email nor UID ([`api` v0.1.22](https://github.com/altnovatrail/api/blob/v0.1.22/docs/architecture.md)). The audit of the reads of the secrets holds the reader's email and address: those of `api-run`, CI's accounts, the eval jobs from GitHub's runners and the operator | — |
 | Firebase's own logs | IP addresses: Firebase Auth keeps them a few weeks, Firebase Hosting a few months (П-9) | Google |
 
@@ -120,17 +120,22 @@ Write down which places of learners' data, in the table above, were reached, ove
 
 ### 6. Reach the learners
 
-There are no names on the server, and `api` keeps no email ([`api` v0.1.22](https://github.com/altnovatrail/api/blob/v0.1.22/docs/architecture.md)). The account row in the database `api` holds the sign-in service's UID. The user with that UID in Firebase Authentication holds the email: the console's list of users, or `firebase auth:export` (sources 4.8). The operator has let in each learner so far with a code of their own and knows them.
+The database `api` holds no names and no email addresses ([`api` v0.1.106](https://github.com/altnovatrail/api/blob/v0.1.106/docs/architecture.md)). The account row in the database `api` holds the sign-in service's UID. The user with that UID in Firebase Authentication holds the email: the console's list of users, or `firebase auth:export` (sources 4.8).
+
+In the SQL Editor of the Neon project, on the database `api`, the UIDs of everyone, and of those with a stored work alone:
+
+```sql
+SELECT auth_uid FROM accounts;
+
+SELECT DISTINCT a.auth_uid
+FROM accounts a JOIN profiles p ON p.account_id = a.id JOIN works w ON w.profile_id = p.id;
+```
+
+Find each UID in the Firebase console, Authentication → Users, by the search field, and take the address there. If Firebase Authentication itself was reached, take every user of its list instead: it also holds people who signed in and never made an account, up to 30 days after their last sign-in. An account that was deleted since the breach has no user and no address left: count it in the record. The adults who gave samples are not in the database: their organizer has their addresses.
 
 The addresses never go into this repository, into the record or into a conversation with an AI assistant.
 
-Every learner whose data was reached, or may have been, hears of it by email, by the deadline and in the form part 2 names. The letter says:
-
-- what happened and when;
-- what data of theirs was reached;
-- what the operator has done;
-- what the learner can do;
-- how to reach the operator.
+Every learner whose data was reached, or may have been, hears of it by email, by the deadline and in the form part 2 names. The letter about a child's data goes to the owner of the account. It says what happened and when, what data were reached, what the operator has done, what the person can do and how to reach the operator; part 2 has its text.
 
 ### 7. The record of a case
 
@@ -141,59 +146,229 @@ The operator keeps one record per case, in a closed place of their own, never in
 - what happened, as far as you know: the places of learners' data reached, the period, the accounts as a count;
 - the dates the breach was discovered and determined;
 - each step taken to cut the access, with its time;
-- the number of learners reached, and of them how many are Texas residents, as far as you know without asking;
-- the notices: to the learners — the date, the channel and how many; to the attorney general, to another state, to a processor or to the police — the date and what was sent;
+- the number of people reached, in all: the platform does not know their states;
+- the determination that a breach occurred, or did not, with what it rests on: Arkansas asks that it be kept for 5 years (sources 10.5 spec);
+- the notices: to the people — the date, the channel, how many, and how many came back; to each authority, a consumer reporting agency, the media, a processor or the police — the date, what was sent and the receipt;
+- the address of the page with the notice, and the days it stood, if there was one;
 - a request of the police to delay the notice, if there was one, with its date;
 - what changed so that it does not happen again, and the tasks of `infra` that did it;
 - when the case was closed.
 
 ## Part 2. The operator of `novatrail`
 
-**Read this first.** spec has read the breach laws of all the US states from their primary sources, and decided: the operator follows them all, by the strictest, for every learner from the US, asks nobody for their state, and reads no state's law in a breach. The sections on Texas, the count of its residents, other states and what is not yet below do not follow that order yet: they are rewritten by it before the first child from the US and before the platform has 250 learners (row Д25 of [run/DEBT.md](run/DEBT.md)). Until then, wherever spec's decision on breaches and `spec/docs/privacy.md` differ from them, follow spec. Among what they change:
+Whoever reads this has a breach. The operator follows the breach laws of all the US states at once, by the strictest, for every learner: nobody is asked for their state, and no state's law is read on the day. If a law here and your own memory differ, do what is written here. There is no lawyer in this procedure; what it could not verify is said at its end.
 
-- every person whose data was reached, or may have been, hears of it by one letter by email no later than the 30th day after the breach is discovered, not the 60th after it is determined, whatever the harm;
-- the letter takes California's form, "Notice of Data Breach" with its five headings, in plain language and at least 10-point type, and names the total number of people reached and no number by state;
-- each authority whose law covers what was reached and whose threshold the total number reached does not rule out is told — Maryland's before the letters, Vermont's by the 14th business day —, not only the attorney general of Texas, and an authority that asks for the number of its residents gets the total and the word that the state is not known;
-- over 500 people notified, the nationwide consumer reporting agencies are told, not over 10,000;
-- where the laws of the District of Columbia, New York or North Carolina cover what was reached, the letter goes with a substitute notice.
+### 8. The order, by days
 
-### 8. Texas: Business and Commerce Code §521.053
+**Day 0 is the day the breach was discovered**, not the day you understood it. Write it into the record first: every deadline counts from it. Nothing below waits for a proof of harm, and encryption excuses nothing.
 
-The law binds "a person who conducts business in this state" who holds "sensitive personal information" (sources 9.1). That is:
+| By | Do |
+|---|---|
+| day 0–1 | open the record; cut the access; start to find out what happened |
+| 72 hours after you became aware | only if a learner from the EU, the EEA or the United Kingdom is among those reached: [the data protection authority](#14-a-learner-from-the-eu-the-eea-or-the-united-kingdom) |
+| day 3 | decide [what was reached](#9-what-was-reached-and-whom-it-makes-you-tell) and how many people; choose the day of the letters: as soon as you can, day 25 at the latest, so that five days are left for what goes wrong |
+| that week | buy the toll-free number; if a substitute notice is due, have the page for the site made, and pushed nowhere yet |
+| the 14th business day, or the day of the letters if sooner | Vermont: the preliminary form, when the table names Vermont |
+| the day before the letters | Maryland, when the table names it: its law wants its office told **before** the people |
+| the day of the letters | the other authorities of the table, all in this one day; then the letters; then the consumer reporting agencies, if more than 500 people are told; then the page and the media, if a substitute notice is due |
+| **day 30** | **the last day for the letters**, and for Texas, Colorado, Washington and Florida |
 
-- a name, or a first initial and a last name, together with a social security number, a driver's license or government ID number, or a financial account's number with its code;
-- or information that identifies a person and relates to their physical or mental health or condition, or to their health care or its payment.
+One day for all the authorities is stricter than some laws ask. North Carolina may be told after the letters, Iowa within 5 business days after them, California within 15 days, Arkansas, Alabama and Arizona by the 45th day after you determined that a breach occurred. That is your reserve if a form does not work on the day. It is no plan.
 
-The platform's server holds no names, so a breach of the database alone rarely meets the first kind. A stored work, if a learner turned storage on, may meet the second only where what the learner wrote on the sheet, with their account, identifies a person and concerns their health. The scans of forms in the operator's bucket will carry names.
+**The police.** If a law enforcement agency asks you in writing to hold the letters back, hold them for as long as it asks, and write into the record who asked, when and until when. The letter then says that it was delayed for this.
 
-**The learners.** Tell every person whose sensitive personal information was, or is reasonably believed to have been, acquired by an unauthorized person: "without unreasonable delay and in each case not later than the 60th day after the date on which the person determines that the breach occurred" (sources 9.1). The law allows a delay only to determine the scope of the breach and to restore the system, or at a request of the police (§521.053(b), (d)).
+**If you cannot find out everything in time**, send the letter with what you know by day 30 and say what you do not know yet. A second letter may follow.
 
-**Beyond the law.** The operator tells every learner whose data was reached, by the same deadline, even when the data are not sensitive personal information.
+### 9. What was reached, and whom it makes you tell
 
-**How.** The law allows written notice to the last known address, or electronic notice "in accordance with 15 U.S.C. Section 7001", and electronic mail when the operator "does not have sufficient contact information" (§521.053(e), (f)). The operator has email addresses and no postal ones. This procedure does not decide whether an email alone meets the law. In a breach of sensitive personal information, ask a lawyer before you send it.
+**Every person whose data was reached, or may have been, gets the letter**, whatever the data were and whatever the laws say. The authorities depend on the data. Find each kind that was reached, and add up the lists:
 
-**The attorney general.** If the breach involves at least 250 Texas residents, notify the attorney general "as soon as practicable and not later than the 30th day after the date on which the person determines that the breach occurred". It goes through the electronic form on the attorney general's website, with six items (sources 9.1):
+| What was reached | The authorities of the table | Substitute notice |
+|---|---|---|
+| **A.** stored works — the table `works` of the database `api`, or a string that opens that database while the table has a row; works held by a provider of AI; a problem report, or a letter in the operator's mail, that tells of someone's health | all of them | the District of Columbia, New York, North Carolina |
+| **B.** samples of a measurement in the operator's bucket, `measure/`, which keep the history of writing, with the names on their forms | Connecticut, Florida, Iowa, Maryland, Nebraska, New York, North Carolina, North Dakota, Washington, and from 2027-01-01 Vermont | New York, North Carolina |
+| **C.** scans of signed forms without B: `child/forms/`, `eval-set/forms/`, `eval-set/contributed-forms/`, the old bucket of the scans | North Carolina, North Dakota | North Carolina |
+| **D.** anything else: accounts, profiles, answers, the learner model, the names and email addresses of the sign-in service, an AI provider's key | none | none |
 
-1. what happened;
-2. how many Texas residents are affected;
-3. how many of them have been told;
-4. what was done;
-5. what will be done;
-6. whether the police are investigating.
+Kind A names every authority because nobody reads the works to learn which of them tell of someone's health, and because a work keeps the history of writing, which some laws may count as biometric data. The laws behind each row are in `spec/docs/privacy.md`, the breaches.
 
-**More than 10,000 people at once.** Tell the nationwide consumer reporting agencies of the timing, distribution and content of the notices (§521.053(h)).
+**How many people.** The total is one number: everyone reached, by any kind of data, each person once.
 
-**§521.053(g).** A person who keeps "the person's own notification procedures as part of an information security policy for the treatment of sensitive personal information" that meet the law's deadlines complies when they notify by them, "notwithstanding Subsection (e)" (sources 9.1). The operator means this procedure to be such procedures. Whether it counts as one — the operator has no other written security policy — and so whether its email meets the law is the same question for a lawyer as above. The penalties are $2,000 to $50,000 for a violation. For failing to notify, they are up to $100 for each person and each day, and at most $250,000 for one breach (§521.151).
+- **Accounts and profiles** — the owner of each account, and each child's profile. When nothing narrows the breach, count them all.
+- **Users of the sign-in service with no account** — people who signed in and gave no code. If Firebase Authentication was reached, count its users in the Firebase console, not the accounts: the daily job keeps such a user for 30 days.
+- **Samples and forms, kinds B and C** — these people are not in the database. Count the signed forms: each names one adult, and a parent's form also stands for one child. The organizer's records name them by writer code.
 
-### 9. Counting Texas residents
+In the SQL Editor of the Neon project, on the database `api`:
 
-The platform knows a learner's country, not their state, and does not ask for it: the state is a new kind of data, which spec rejected. While the operator lets in each learner personally, the operator counts from what they already know of them, and asks nobody. Before the platform has 250 learners, this procedure is reviewed: with 250 or more, the count of Texas residents can no longer come from what the operator knows.
+```sql
+-- Everyone: the owners, and the children.
+SELECT (SELECT count(*) FROM accounts) AS owners,
+       (SELECT count(*) FROM profiles WHERE NOT owner) AS children;
 
-### 10. Learners from other states
+-- Those with a stored work: kind A.
+SELECT count(DISTINCT p.id) AS people, count(DISTINCT p.account_id) AS accounts
+FROM works w JOIN profiles p ON p.id = w.profile_id;
+```
 
-A resident of another state may be told under that state's law instead (§521.053(b-1)). That state's law may also bind the operator by itself, with its own deadline and its own authority. spec has read those laws and decided how the operator follows them: see the start of part 2. Nobody is asked for their state. The states of learners are never written into this repository or into the record.
+Compare the **total** with "from how many" in the table below. The laws count the residents of their own state, and the platform does not know who lives where, so any of the people may live in any state. A form that asks for the number of its residents gets the total and this sentence:
 
-### 11. Not yet
+> We do not know the state of residence of the people affected: we do not ask for it. The number given is the total number of people affected, in all places.
 
-- **Learners from the EU, the EEA and the United Kingdom.** `api` accepts none until the operator has appointed representatives there. The GDPR's Articles 33 and 34 set notices to the supervisory authority and to the people. This repository could not read their text on 2026-11-13 (sources 9.1), and spec's row Д200 names 72 hours for the authority. Read both articles before the first such learner, and write their steps here.
-- **Children.** None learn yet. Before the first child, read privacy spec again for what a breach of a child's data requires, and write it here.
+### 10. The authorities
+
+When and from how many people each is told is from the laws (sources 10.2–10.52 spec); where a notice goes was read on the authorities' own pages (sources 9.3). Open the page before you send: an address may have moved. Where the last column says **not confirmed**, no page of the office names a way to report a breach: call first, then send the letter by post with a tracking number too.
+
+| Authority | From how many | By when | Where |
+|---|---|---|---|
+| **Maryland**, Office of the Attorney General | 1 | before the letters | `Idtheft@oag.maryland.gov`; questions (410) 576-6574 |
+| **Vermont**, Attorney General | 1 | the 14th business day, or with the letters if sooner; then again with the letters | first [the preliminary form](https://ago.vermont.gov/form/vermont-state-security-breach-preliminary-reporting-form), then [the form](https://ago.vermont.gov/form/vermont-state-security-breach-reporting-form) with the number and a copy of the letter; `ago.securitybreach@vermont.gov` |
+| **Connecticut**, Attorney General | 1 | with the letters | [the page](https://portal.ct.gov/ag/sections/privacy/reporting-a-data-breach) leads to the form; what comes later, `ag.breach@ct.gov` |
+| **Montana**, Attorney General | 1 | with the letters | `ocpdatabreach@mt.gov`: a copy of the letter, the day and the way it was sent, the number |
+| **Nebraska**, Attorney General | 1 | with the letters | [the page](https://protectthegoodlife.nebraska.gov/data-breach-notification) leads to the form |
+| **New York**, three offices: the Attorney General, the Department of State, the Division of State Police | 1 | with the letters | [the page](https://ag.ny.gov/resources/organizations/data-breach-reporting) leads to the portal; ask at 1-800-771-7755 whether it reaches the other two offices: **not confirmed**. With a copy of the letter |
+| **North Carolina**, Consumer Protection Division | 1 | with the letters, or soon after | [the page](https://ncdoj.gov/protecting-consumers/protecting-your-identity/protect-your-business-from-id-theft/report-a-security-breach/) with the form |
+| **District of Columbia**, Office of the Attorney General | 50 | with the letters | `databreach@dc.gov`, 202-442-9828; [what it asks for](https://oag.dc.gov/about-oag/laws-legal-opinions/requirements-districts-data-breach-notification) |
+| **Texas**, Attorney General | 250 | day 30 | [the page](https://www.texasattorneygeneral.gov/consumer-protection/data-breach-reporting) leads to the form, the only way the law takes |
+| **North Dakota**, Attorney General | 251 | with the letters | by post or email; 600 E. Boulevard Ave Dept. 125, Bismarck, ND 58505, (701) 328-2210; the email **not confirmed** |
+| **Oregon**, Attorney General | 251 | with the letters | [the form](https://justice.oregon.gov/consumer/DataBreach/Home/Submit) or `databreach@doj.oregon.gov` |
+| **Colorado**, Attorney General | 500 | day 30 | [the form](https://coag.gov/data-breach-notification-report-form/); `databreach@coag.gov` |
+| **Florida**, Department of Legal Affairs | 500 | day 30 | Office of the Attorney General, PL-01, The Capitol, Tallahassee, FL 32399-1050: **not confirmed** |
+| **Washington**, Attorney General | 501 | day 30 | [the form](https://fortress.wa.gov/atg/formhandler/ago/databreachnotificationform.aspx) |
+| **Delaware**, Attorney General | 501 | with the letters | [the page](https://attorneygeneral.delaware.gov/fraud/cpu/securitybreachnotification/) with the form |
+| **Illinois**, Attorney General | 501 | with the letters | `databreach@ilag.gov`; [what it asks for](https://illinoisattorneygeneral.gov/consumer-protection/for-businesses/data-breach/) |
+| **Rhode Island**, Attorney General | 501 | with the letters | 150 South Main Street, Providence, RI 02903, (401) 274-4400: **not confirmed** |
+| **California**, Attorney General | 501 | 15 days after the letters | [the form](https://oag.ca.gov/privacy/databreach/report-a-breach): one sample letter with nobody's data in it |
+| **Iowa**, consumer protection division | 501 | 5 business days after the letters | `databreach@ag.iowa.gov`, 515-281-5926 |
+| **Arkansas**, Attorney General | 1,001 | with the letters, or the 45th day after you determined the breach if sooner | [the form](https://arkansasag.gov/divisions/public-protection/identity/security-or-data-breach/data-breach-reporting-form/) |
+| **Alabama**, Attorney General | 1,001 | the 45th day after you determined the breach | [the page](https://www.alabamaag.gov/data-breach-notification/) with the form |
+| **Arizona**, Attorney General and Department of Homeland Security | 1,001 | the 45th day after you determined the breach | [the Attorney General's form](https://www.azag.gov/consumer/data-breach/notification-form); the same notice to the Department, 1802 W. Jackson Street, #117, Phoenix, AZ 85007, (602) 542-7013: **not confirmed** |
+| **Missouri**, Attorney General's Office | 1,001 | without delay | P.O. Box 899, Jefferson City, MO 65102, 573-751-3321: **not confirmed** |
+
+**What to have ready.** Write it once, in a file of your own, and copy it into each form and letter:
+
+1. the operator: name, address, telephone, email, and your own name as the person to ask;
+2. what happened, how, and which data were reached — the elements by name, not "some data";
+3. the date of the breach or its range, and the date it was discovered;
+4. the total number of people, with the sentence above;
+5. how many were told, on which day and how: by email;
+6. what was done to stop it, and what will be done;
+7. whether the police know and whether they asked for a delay;
+8. a copy of the letter, with nobody's name or address on it.
+
+Some of these offices publish what they get, and a completed form may become an open record. So write nothing about a person into it.
+
+A notice by email, where no form is given:
+
+> Subject: Notice of a data breach — ALT EdTech LLC
+>
+> ALT EdTech LLC, [address], runs NovaTrail, an online learning platform. We are giving notice of a breach of the security of our system under your state's law.
+>
+> [Items 2 to 7.] A copy of the notice to the people affected is attached. We [send it to them on … / sent it on …], by email.
+>
+> Contact: [your name], [telephone], [email].
+
+Write into the record, for each authority: the day, the way, and the number of the case or the receipt it gave.
+
+### 11. The letter
+
+One letter for everyone, in California's form. It was put together from what the states' laws ask of a letter about the data the platform holds (sources 10.2–10.52 spec), those of Alabama, Arkansas, Connecticut, Delaware, Nebraska, New York, North Dakota and Texas read on their own for it (sources 9.7). Keep its title and its five headings word for word, in plain language and in type of 10 points or larger. Fill in what stands in brackets, and take out what does not apply.
+
+> Subject: **Notice of Data Breach**
+>
+> [Date of the letter]
+>
+> NOTICE OF DATA BREACH
+>
+> **We do not ask you for any personal information in this letter, and we will not ask for any because of it, by email or by telephone. If somebody does so in our name, it is not us. The web addresses below are those of public offices and of the credit reporting agencies, not ours; type them yourself.**
+>
+> **What Happened?**
+>
+> On [date], we discovered that [what happened, in plain words, and how]. It happened [on … / between … and …]. In all, [number] people are affected. [We were not asked by law enforcement to delay this notice. / Law enforcement asked us to delay this notice until ….]
+>
+> **What Information Was Involved?**
+>
+> [Name every kind that was, or may have been, reached, and whose it is: your own or your child's. For example: the email address, the name and the picture of your Google account; the pseudonym, age category and country of the profile; the answers and the results of tasks; the handwritten works kept on our server, with the history of how they were written.] We do not hold your postal address, your password, your social security number or any payment data.
+>
+> **What We Are Doing**
+>
+> [What was done, and when, to stop it and to protect the data from now on.] We have told the authorities the law names. [We do not know yet …, and will write to you again when we do.]
+>
+> **What You Can Do**
+>
+> - [What helps against this very breach. For example: be careful with messages that name NovaTrail or your child's pseudonym; switch off keeping works on our server; export or delete your data in the app, in the section for adults.]
+> - Remain vigilant: review your account statements and your free credit reports. A free report from each agency is to be had at 1-877-322-8228.
+> - You can place a fraud alert, free, with any one of the three consumer reporting agencies, which tells the other two. You can place a security freeze, free, with each of them; the agency asks for your name, address, date of birth and social security number. An agency may charge for its other services.
+>   - Equifax, PO Box 105788, Atlanta, GA 30348, 1-800-349-9960, equifax.com
+>   - Experian, PO Box 9554, Allen, TX 75013, 1-888-397-3742, experian.com
+>   - TransUnion, PO Box 2000, Chester, PA 19016, 1-888-909-8872, transunion.com
+> - If you suspect identity theft, report it to the police, to the attorney general of your state and to the Federal Trade Commission. You have the right to file a police report and to get a copy of it.
+>
+> **For More Information**
+>
+> Call us, free of charge, at [toll-free number], or [telephone], or write to us: ALT EdTech LLC, [address], [email].
+>
+> You can learn from these offices how to avoid identity theft, and about fraud alerts and security freezes:
+>
+> - Federal Trade Commission, 600 Pennsylvania Avenue NW, Washington, DC 20580, 1-877-382-4357, ftc.gov
+> - Office of the Attorney General for the District of Columbia, 400 6th Street NW, Washington, DC 20001, (202) 727-3400, oag.dc.gov
+> - Office of the Attorney General of Maryland, 200 St. Paul Place, Baltimore, MD 21202, 1-888-743-0023, oag.maryland.gov
+> - Office of the New York State Attorney General, The Capitol, Albany, NY 12224, 1-800-771-7755, ag.ny.gov; New York's Division of Consumer Protection, 1-800-697-1220, dos.ny.gov/consumer-protection
+> - North Carolina Attorney General's Office, 114 West Edenton Street, Raleigh, NC 27603, (919) 716-6400, ncdoj.gov
+> - Rhode Island Office of the Attorney General, 150 South Main Street, Providence, RI 02903, (401) 274-4400, riag.ri.gov
+>
+> [Your name], ALT EdTech LLC
+
+**Before you send it:**
+
+- The operator's address, telephone and email are those of "Who we are" in the privacy policy in force, the newest text of `spec/legal/texts/privacy-policy/`.
+- Give the total number of people, never a number by state: Rhode Island asks for the first, and Illinois forbids the number of its own residents.
+- The numbers of the agencies and offices were read on 2026-12-22 (sources 9.4), and another state's page had another number for Equifax. Open each site and check it.
+- **The toll-free number** is bought now and not before: a US toll-free number from any telephone provider, forwarded to the operator's telephone. Wyoming asks for it, and asks that a caller learn from it how to reach the consumer reporting agencies (sources 10.52 spec), so record a voicemail greeting that names the three with their numbers. It costs money every month. Keep it until the case is closed.
+
+**How it is sent:**
+
+- as plain text, with the web addresses as they stand in the text above and no link made of them. Vermont takes an email only when it has no link to a request for personal information and warns of it conspicuously (sources 10.47 spec): so never add the address of a form, of a freeze or of our own sign-in;
+- by email, from the operator's mailbox, to the address of the account's owner, found as part 1 says. A child has no address here, so the letter about a child's data goes to the owner of the account. A person who gave samples or signed a form gets it at the address the organizer has for them;
+- one message to one person. Never put several addresses into one message, not even hidden: a wrong field shows every learner's address to all the others;
+- Gmail stops at 500 messages a day (sources 9.6). With more people than that, begin on an earlier day;
+- a letter that comes back: note the count in the record, and try the other address you may have. If you have none, the page on the site is what is left: post it, as the next section says, whatever was reached.
+
+### 12. The substitute notice: the District of Columbia, New York and North Carolina
+
+These three take an email letter only from a person who agreed to get such notices by email, and the operator asks nobody for that. Their laws give another way for whoever has neither a postal address nor that agreement, and it has three parts. New York's are in sources 9.7, the other two's in sources 10.10 spec and 10.35 spec. Do all three when the table of what was reached names it:
+
+1. **The same letter by email**, as above. Nothing is added to it.
+2. **The notice on the site.** A page of the app's site with the text of the letter, without "you" where it speaks to one person, and a link to it, "Notice of Data Breach", on the first screen a visitor sees before signing in. It is a small release of `app`, and **`app` is a public repository: a pushed branch tells the world of the breach**. So in the first week start a session of Claude Code in `app` with these two sentences and the text, have it make and check the page, and let it push nothing. On the day of the letters, once Maryland has been told and the letters are out, have it push and release, and take the release into the list here with `just pin-app`. If the police asked for a delay, the page waits as the letters do. Leave the page up for 45 days at least: these three laws name no period, and 45 days is the longest that another state's law asks of such a page (sources 10.4 spec).
+3. **A message to the major media** of the three places, the day the letters go: the newsroom of one large newspaper and of one large broadcaster in each, at the address its own site gives for news. The text is the letter with this above it:
+
+   > ALT EdTech LLC, which runs the online learning platform NovaTrail, gives this notice of a data breach to residents of [the District of Columbia / New York / North Carolina] who may be affected, as the law of [place] asks. The full notice is at [address of the page].
+
+And tell New York's Attorney General, in the notice to that office:
+
+> We give substitute notice. We hold no postal address of the persons affected, and they have not consented to receive notices in electronic form; we hold only their email addresses. We have therefore sent the notice by email, posted it at [address of the page] and notified major statewide media.
+
+### 13. More than 500 people: the consumer reporting agencies
+
+When more than 500 people are told, tell Equifax, Experian and TransUnion on the day of the letters. Rhode Island's threshold is the lowest of the laws the platform's data reach (sources 10.41 spec); the other states begin at 1,000 or more. No page was found that says where an agency takes such a notice. Send it by post to the three addresses in the letter, and ask at the three numbers for an address for business notices:
+
+> ALT EdTech LLC will notify / has notified about [number] people of a breach of the security of its system. The notices go by email on [date]. No social security numbers or financial accounts were involved. A copy of the notice is attached. Contact: [name], [telephone], [email].
+
+### 14. A learner from the EU, the EEA or the United Kingdom
+
+`api` lets in nobody from there until the operator has appointed representatives. If such a person is reached all the same — a learner after that day, a volunteer, an account with a wrong country —, the GDPR adds this to everything above (sources 9.2):
+
+- **72 hours** after you became aware of the breach, tell the data protection authority. Only a breach "unlikely to result in a risk to the rights and freedoms of natural persons" is not told, and then the record says why. Later than 72 hours, tell it all the same, with the reasons for the delay. Do not wait to know everything: the law lets you send the rest in parts.
+- **What it holds:** the nature of the breach, with the kinds and the approximate numbers of people and of records; whom to ask, with contacts; the likely consequences; what was done and what will be.
+- **Which authority.** For the United Kingdom, the Information Commission. For the EU and the EEA, the authority of the country where the people affected live, one notice to each such country; the representative, once appointed, helps with it. The site of each authority has its form. This procedure names none, since no country is open yet: the task that opens the first one writes them here.
+- **The people** hear "without undue delay" when the risk to them is high. The letter above has what the law asks, once "What Happened?" also says what may come of the breach for them. Do not wait for day 30: send it as soon as it is ready.
+- **The record** of part 1 is also the record this law asks for. It is kept for every breach, told or not.
+
+### 15. What stands behind this, and what is not verified
+
+- **Children.** The breach laws that were read have no rule of their own for a child's data. The letter goes to the adult of the account.
+- **Texas and an email alone.** Texas takes electronic mail when the sender "does not have sufficient contact information" (sources 9.1), and the operator has no postal address of anyone. That this is what those words mean is the operator's reading, not a lawyer's.
+- **Own procedures.** The laws of Texas and of most other states take a notice by one's own written procedures, if it keeps their deadlines (sources 9.1; sources 10.1 spec). This document is meant to be such procedures. Whether a law counts it so is not verified.
+- **The history of writing** may or may not be biometric data under these laws. This procedure takes it as such.
+- **The ways to report** marked "not confirmed" in the table of the authorities, and where the consumer reporting agencies take a notice.
+- **The law of the US Virgin Islands** could not be read (sources 10.55 spec).
+- **The penalties in Texas**: $2,000 to $50,000 for a violation; for people not told, up to $100 for each person and each day, and at most $250,000 for one breach (sources 9.1).

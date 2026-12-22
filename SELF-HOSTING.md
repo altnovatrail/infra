@@ -350,7 +350,8 @@ The workflow's checks of `main` and of the environments do not apply either, so 
   - the platform's deployment facts.
 
   None of them reaches a copy.
-- **A breach of your learners' data.** [BREACH.md](BREACH.md) is the procedure for one. Its part 1 fits your copy as it is: read your project, region and Neon project for the platform's. Its part 2 is the law that binds the platform's operator, in Texas. Write your own part 2 from the laws that bind you, and keep the records of your cases outside your fork.
+- **A breach of your learners' data.** [BREACH.md](BREACH.md) is the procedure for one. Its part 1 fits your copy as it is: read your project, region and Neon project for the platform's. Its part 2 is what the platform's operator, a company in Texas, does by the breach laws of the US states and by the GDPR. Write your own part 2 from the laws that bind you, and keep the records of your cases outside your fork.
+- **A request about somebody's data.** [DATA-REQUESTS.md](DATA-REQUESTS.md) is the platform's procedure for a person who asks to see, correct, copy or delete their data. Its steps in the app, the database and the bucket fit your copy; the deadlines and the letters are those of the platform's privacy policy, so bring them in line with yours. Its log is kept a year in your operator's bucket, under `requests/`, by a rule `tofu/bootstrap.sh` puts there.
 
 ## 12. Running the whole platform on one machine
 

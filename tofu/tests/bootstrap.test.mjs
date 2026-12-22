@@ -510,6 +510,7 @@ suite("bootstrap.sh", { concurrency: 4 }, () => {
         { action: { type: "Delete" }, condition: { age: 364, matchesPrefix: ["eval-set/samples/"] } },
         { action: { type: "Delete" }, condition: { age: 364, matchesPrefix: ["eval-set/forms/"] } },
         { action: { type: "Delete" }, condition: { daysSinceCustomTime: 364, matchesPrefix: ["eval-set/forms/"] } },
+        { action: { type: "Delete" }, condition: { age: 365, matchesPrefix: ["requests/"] } },
       ],
     },
   };

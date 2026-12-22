@@ -34,7 +34,8 @@
 
 **Data and links:**
 - there are no learners' data and no secrets in the repository, as in no repository of the platform. But what it sets up — the logs, the region, the hosting — touches learners' data, so every proposal here is first read against spec's `docs/privacy.md`. The hosting and the infrastructure are data processors;
-- what the operator does in a breach of learners' data — where the data are and what opens them, how to cut the access, the logs, whom to tell and by when — is the procedure [BREACH.md](../BREACH.md), at the root, in English, for people, as SELF-HOSTING.md is: its part 1 fits any copy, its part 2 is the operator of `novatrail` and the law of Texas;
+- what the operator does in a breach of learners' data — where the data are and what opens them, how to cut the access, the logs, whom to tell and by when — is the procedure [BREACH.md](../BREACH.md), at the root, in English, for people, as SELF-HOSTING.md is: its part 1 fits any copy, its part 2 is the operator of `novatrail`, by the strictest of the US states' laws and by the GDPR;
+- what the operator does when a person asks to see, correct, copy or delete their data — the deadlines, who is asking, a refusal and an appeal, the log and the letters — is the procedure [DATA-REQUESTS.md](../DATA-REQUESTS.md), beside it;
 - the logs hold events, codes, times and versions, without direct identifiers, IP addresses, works, what was read and the text of hints, but for the audit of the reads of the secrets: its entries hold the reader's email or principal and address — a service account's, an eval job's from a GitHub runner or the operator's, never a learner's. The platform's logs are kept 30 days in `us-east4`, that audit among them, and Admin Activity 400 days in `_Required`, in `global` (П-9);
 - the hosting of `app` and of the widgets' bundles and the sign-in service write the IP address into their own logs themselves (П-9). The hosting is Firebase Hosting, both sites: it keeps IP addresses a few months, globally, and the period is not configurable, and `infra` does not turn on the export of its logs to Cloud Logging. The sign-in service that `api` chose is Firebase Auth: it keeps IP addresses a few weeks, and it gets them not only at sign-in — on an iPad, in Safari and in mobile browsers its script and iframe load at every start of `app` (П-9);
 - of NovaTrail's repositories it depends at build time only on `spec`, and while the platform runs it calls no one and no one calls it. spec's table of the repositories' dependencies, in its `docs/repositories.md`, is about the links between the repositories and about the platform's work. The tools of `infra` itself are not in it, and they go to the network: to GitHub and Sigstore — the checks and the deployment, to Google — `gcloud` and OpenTofu, to the OpenTofu registry — `tofu init` for the providers, to npm — the packages of `tools/`. In the dependency diagram its arrows are the deployment of the releases of `api` and `app`; the release of the widgets' site reads the releases of `modules` that `api` pins;
@@ -492,6 +493,7 @@ That only the organizer has access, "without CI", therefore holds for the agents
 | `eval-set/samples/<session>/` | the volunteer's files before they enter `modules` | eval-set organizer |
 | `eval-set/forms/<session>/` | the scan of the volunteer's form and, beside it, the record of the form | eval-set organizer |
 | `eval-set/contributed-forms/<session>/` | a form by which a sample was contributed, moved here with its record | eval-set organizer |
+| `requests/` | the operator's log of the requests about data, a text file a request, with no name, address or ID, in it or in its name ([DATA-REQUESTS.md](../DATA-REQUESTS.md)) | the project's owners, who write, list and erase it by `legacyBucketOwner` and read it only by a right they give themselves for the time |
 
 **Who has access** — each binding on its bucket, under an IAM condition `resource.name.startsWith('projects/_/buckets/<bucket>/objects/<prefix>')` where it has one:
 
@@ -535,6 +537,7 @@ The organizer gives the page to the adult, who opens it in a browser and sends t
 | `eval-set/forms/` | `age` 364, and `daysSinceCustomTime` 364: two rules, and either erases | the signature, on the record beside the form | 12 months from the signature, when no sample was contributed |
 | `eval-set/contributed-forms/` | none | — | as long as a sample is published |
 | `eval-set/samples/` | `age` 364 | — | until the organizer enters it into `modules` and erases its copy, or erases it at once when it fails the check; one not entered — with its form or 12 months from the upload, whichever comes first; the organizer enters a file or erases it, never rewrites or moves it, which would restart its `age` |
+| `requests/` | `age` 365; on `novatrail` from the operator's next run of `bootstrap.sh` | — | a year from the answer to the request: the operator writes the file once, when they answer, and never rewrites it |
 
 A Custom-Time cannot decrease, but a rewrite of the object resets it. A form without one is never erased by the rule, so the tool sets it and lists the forms without it.
 
@@ -551,7 +554,7 @@ A Custom-Time cannot decrease, but a rewrite of the object resets it. A form wit
 - `gcloud storage buckets get-iam-policy` reads a policy in version 3, with its conditions, `describe` prints the place as `US-EAST4`, and `buckets list` the names alone (measurements 3.7);
 - taking `bucketUploader` from an upload service account stops a page already signed as it at once — its next form is refused, `403 AccessDenied` —, and `bootstrap.sh`, which grants the role back, opens the same page again. So a page is stopped only while the role is off, and the script runs again only once the page has expired (BREACH.md, part 1).
 
-**Not checked on the project:** that an organizer does not see the other's prefixes, as a person: on `novatrail` the two organizers are one Google account (Д21). The policy holds it — each organizer's `roles/storage.objectUser` is under their prefixes —, and the conditions on the same prefixes held the upload service accounts.
+**Not checked on the project:** that the project's owner, who reads no object, writes one by `gcloud storage cp`; and that an organizer does not see the other's prefixes, as a person: on `novatrail` the two organizers are one Google account (Д21). The policy holds it — each organizer's `roles/storage.objectUser` is under their prefixes —, and the conditions on the same prefixes held the upload service accounts.
 
 ### 3.8. Platform AI on `novatrail`
 
