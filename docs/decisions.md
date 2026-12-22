@@ -4,7 +4,7 @@
 >
 > **Rule:** do not propose again what was rejected without new facts. If a decision has to change, ask the author and rewrite its entry in its place, and every entry the change touches: an entry is its text in force — what was decided, why, what was rejected and what a change of it edits —, git keeps the old text, and the commit says why. An entry's number stands in its heading alone: an entry cites no other entry and no section, says in words what it rests on, and carries no date of who decided it and no amendment; a fact that no run of ours checks cites its one record of [sources.md](sources.md) or [measurements.md](measurements.md).
 >
-> The repository was set up 2026-10-19 from the template of `spec` v0.1.0. How it comes to differ from the template — tools in the devcontainer, rules in RUN.md — is recorded here as a decision: the devcontainer has three tools more, OpenTofu, ShellCheck and actionlint. Next number — R39.
+> The repository was set up 2026-10-19 from the template of `spec` v0.1.0. How it comes to differ from the template — tools in the devcontainer, rules in RUN.md — is recorded here as a decision: the devcontainer has three tools more, OpenTofu, ShellCheck and actionlint. Next number — R40.
 >
 > Open questions that concern several repositories — О-, П-, Т- — are in the registers of `spec`, in `spec/docs/product.md`, `spec/docs/privacy.md` and `spec/docs/repositories.md`. What is still to decide in the component itself is in [architecture.md](architecture.md).
 
@@ -1085,3 +1085,18 @@
 - a domain bought for the widgets — `spec` rejected it.
 
 — *Consequence:* `tofu/firebase.tf`; `tofu/variables.tf`; `tofu/outputs.tf`; `tofu/tests/firebase.tftest.hcl`; `tofu/tests/configuration.tftest.hcl`; `tofu/tests/copy.tftest.hcl`; `tools/deploy/widgets.mjs`; `tools/deploy/hosting.mjs`; `tools/deploy/app.mjs`; `tools/deploy/target.mjs`; `tools/deploy-check/check.mjs`; `tools/deploy-check/reading.mjs`; `tools/deploy/test/`; `.github/workflows/deploy.yml`; `.github/workflows/ci.yml`; `justfile`; `deploy/production/deployment.json`; `docs/architecture.md`; SELF-HOSTING.md.
+
+## The findings of the analyzers
+
+**R39. A finding of an analyzer that a change of the code cannot close stays open, neither dismissed nor suppressed, and its reason is here; the reasons every repository shares are in `spec`'s log. Of `infra`'s own there are two, both CodeQL's `js/file-access-to-http`, "File data in outbound network request": 15 in `tools/deploy/hosting.mjs` and 16 in `tools/deploy/widgets.mjs`.**
+- **15** — the call of Hosting's API sends what was read from files: the files of `app`'s build and the widgets' bundles, each of a release `release-verify` accepted and of the sha256 the list or the signed index names, `deployment.json` of the list, and the version's configuration. They are what the site serves to everyone, and sending them is what the release does. The address is Hosting's API, or the upload address that API answered with, and the access token comes from the environment, not from a file.
+- **16** — the read of `modules.json` from `api`'s repository puts one thing from a file into its address: the list's tag of `api`, which the list's schema holds to the form of a tag and which goes through `encodeURIComponent`. It is a `GET` with no body and no token, to `raw.githubusercontent.com`.
+
+— *Why:* the rule warns of a file's data leaving the machine unseen, as a token of `.npmrc` sent away; here the data are public, and sending them is the purpose. No change of the code closes the findings but one that hides the flow from the analyzer. An open finding with its reason written down is told from a new one by its number and place.
+
+— *Rejected:*
+- dismissing them on GitHub as a false positive: a new flow of the same rule in these files may then pass unread;
+- leaving `tools/deploy/` out of CodeQL: the code that holds the deployment's token would be read by no analyzer;
+- another client than `fetch`, or the upload by a tool such as `curl`: the same flow, only unseen.
+
+— *Consequence:* `tools/deploy/hosting.mjs`; `tools/deploy/widgets.mjs`.
