@@ -4,8 +4,9 @@
 #   target   decides, with no access to anything: whether main still stands on the commit, whether
 #            the project is set up (tofu/ci.env), and which parts changed against the last run
 #            that delivered (tools/deploy/target.mjs);
-#   config   applies the configuration as infra-config, in the environment production-config, and
-#            hands its outputs on;
+#   config   plans the configuration and applies that plan as infra-config, in the environment
+#            production-config, and hands its outputs on; a plan that deletes or replaces anything
+#            it refuses, unless the run is by hand with destroy chosen;
 #   widgets  the bundles of the release of modules that the list's api pins, on the widgets' site,
 #            as hosting-publish, in the environment the configuration names for it,
 #            production-hosting by default: before api's revision, which may serve new packages;
@@ -59,6 +60,10 @@ on:
         default: false
       widgets:
         description: "the bundles of the modules the list's api pins, on the widgets' site"
+        type: boolean
+        default: false
+      destroy:
+        description: "the configuration may delete and replace what its plan names; read the plan of the run that was refused first"
         type: boolean
         default: false
 
@@ -159,7 +164,8 @@ jobs:
         env:
           TF_VAR_billing_account: ${{ secrets.TF_VAR_billing_account }}
           TF_VAR_operator_email: ${{ secrets.TF_VAR_operator_email }}
-        run: just ci-tf-apply
+          DESTROY: ${{ inputs.destroy }}
+        run: just ci-tf-apply "${DESTROY:-false}"
 
       - name: Outputs
         id: outputs

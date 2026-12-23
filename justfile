@@ -503,7 +503,15 @@ ci-deploy-environments +names:
 # The configuration applied, by the lock file and the backend of the deployment, with the billing
 # account and the operator's address kept out of what it prints: the budget's name holds the first,
 # and a refresh prints it.
-ci-tf-apply:
+# It plans first and applies that very plan. A plan that deletes anything of the project, a
+# replacement among it, is refused and nothing is applied, unless it is told destroy="true": no pull
+# request sees the plan against the project, so the merge must not be the first to delete. A resource
+# whose deletion policy only lets it go, as a job's secret, counts among them: the plan does not tell
+# the two apart. Only what is tainted goes without the word: its creation never finished, and a run
+# again is what mends it. The plan's file and its JSON hold the sensitive values in clear: the file
+# goes with the recipe, and of the JSON only addresses are printed.
+# Plan the configuration, refuse a plan that deletes unless told destroy="true", and apply it
+ci-tf-apply destroy="false":
     #!/usr/bin/env bash
     set -euo pipefail
     redact() {
@@ -514,8 +522,105 @@ ci-tf-apply:
             printf '%s\n' "$line"
         done
     }
+    destroy={{ quote(destroy) }}
+    if [ "$destroy" != true ] && [ "$destroy" != false ]; then
+        echo "ci-tf-apply: destroy is true or false, not ${destroy}" >&2
+        exit 1
+    fi
+    planned="$(mktemp -d)"
+    trap 'rm -rf "$planned"' EXIT
     tofu -chdir={{ quote(tofu_dir) }} init -backend-config=backend.hcl -input=false -lockfile=readonly -no-color 2>&1 | redact
-    tofu -chdir={{ quote(tofu_dir) }} apply -auto-approve -input=false -no-color -lock-timeout=5m 2>&1 | redact
+    tofu -chdir={{ quote(tofu_dir) }} plan -out="$planned/plan" -input=false -no-color -lock-timeout=5m 2>&1 | redact
+    deleted="$(tofu -chdir={{ quote(tofu_dir) }} show -json "$planned/plan" | jq -r '.resource_changes // [] | .[] | select((.change.actions | index("delete")) and .action_reason != "replace_because_tainted") | "    " + .address + (if .change.actions == ["delete"] then ": deleted" else ": replaced" end)')"
+    if [ -n "$deleted" ]; then
+        echo "ci-tf-apply: this plan deletes from the project:"
+        printf '%s\n' "$deleted" | redact
+        if [ "$destroy" != true ]; then
+            echo "ci-tf-apply: refused, and nothing is applied. If each of them is meant to go, run Deploy by hand with destroy chosen, or, without GitHub Actions, just ci-tf-apply true; otherwise mend the configuration. The service or a job of api comes back with the image of api_image: choose api in the same run too, or run just deploy-api right after." >&2
+            exit 1
+        fi
+    fi
+    tofu -chdir={{ quote(tofu_dir) }} apply -input=false -no-color -lock-timeout=5m "$planned/plan" 2>&1 | redact
+
+# ci-tf-apply's own test, by the real OpenTofu on a module made here, of its built-in resources alone:
+# no provider to install, no cloud. A change goes through, a deletion and a replacement are refused
+# with nothing applied, told destroy="true" they go through, what a failed creation left is replaced
+# without it, and neither the billing account nor the
+# operator's address is printed.
+ci-tf-apply-test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+    export TF_VAR_billing_account=01ABCD-234567-89EFGH TF_VAR_operator_email=operator@example.org
+    echo "path = \"$work/state.json\"" > "$work/backend.hcl"
+    echo 'region = "europe-west3"' > "$work/production.auto.tfvars"
+    # module <input of kept> <trigger of replaced> <gone: a third resource, or nothing>
+    module() {
+        cat > "$work/main.tf" <<EOF
+    terraform {
+      backend "local" {}
+    }
+    variable "billing_account" {
+      type      = string
+      sensitive = true
+    }
+    variable "operator_email" {
+      type      = string
+      sensitive = true
+    }
+    variable "region" {
+      type = string
+    }
+    resource "terraform_data" "kept" {
+      input = "$1 \${var.region}"
+    }
+    resource "terraform_data" "named" {
+      for_each = toset([nonsensitive(var.operator_email)])
+      input    = nonsensitive(var.billing_account)
+    }
+    resource "terraform_data" "replaced" {
+      triggers_replace = "$2"
+    }
+    EOF
+        [ -z "${3:-}" ] || echo "resource \"terraform_data\" \"$3\" {}" >> "$work/main.tf"
+    }
+    apply() { {{ quote(just_executable()) }} -f {{ quote(justfile()) }} --set tofu_dir "$work" ci-tf-apply "$@" >"$work/out" 2>&1; }
+    fail() { echo "ci-tf-apply-test: $1:" >&2; cat "$work/out" >&2; exit 1; }
+    passes() { local what="$1"; shift; apply "$@" || fail "refused ${what}"; }
+    refuses() {
+        local what="$1" reason="$2" before; shift 2
+        before=$(sha256sum "$work/state.json")
+        if apply "$@"; then fail "passed ${what}"; fi
+        grep -qF "$reason" "$work/out" || fail "the refusal of ${what} does not say \"${reason}\""
+        [ "$(sha256sum "$work/state.json")" = "$before" ] || fail "applied something of ${what}"
+    }
+    module one one gone
+    passes "the first apply"
+    module two one gone
+    passes "a change in place"
+    grep -qF 'updated in-place' "$work/out" || fail "a change in place was not planned"
+    passes "no change"
+    grep -qF 'No changes' "$work/out" || fail "an apply again changes something"
+    module two one
+    refuses "a deletion" 'terraform_data.gone: deleted'
+    refuses "a word that is neither true nor false" 'destroy is true or false' yes
+    module two two gone
+    refuses "a replacement" 'terraform_data.replaced: replaced' false
+    module two two
+    passes "a deletion and a replacement it is told of" true
+    grep -qF 'terraform_data.gone: deleted' "$work/out" || fail "what is deleted is not named"
+    grep -qF '2 destroyed' "$work/out" || fail "it did not delete what it was told of"
+    printf 'resource "terraform_data" "half" {\n  provisioner "local-exec" {\n    command = "false"\n  }\n}\n' >> "$work/main.tf"
+    if apply; then fail "passed a creation that fails"; fi
+    module two two
+    echo 'resource "terraform_data" "half" {}' >> "$work/main.tf"
+    passes "the replacement of what a failed creation left"
+    grep -qF 'terraform_data.half is tainted' "$work/out" || fail "a failed creation left nothing tainted, so the case shows nothing"
+    export TF_VAR_operator_email=another@example.org
+    refuses "a deletion under the operator's address" 'terraform_data.named["<operator email>"]' false
+    if grep -qE '01ABCD-234567-89EFGH|another@example\.org' "$work/out"; then fail "it prints the billing account or the operator's address"; fi
+    echo "ci-tf-apply-test: ok"
 
 # The configuration's outputs into a file, as `tofu output -json` prints them, for the recipes of the
 # deployment, and the two identities the later jobs sign in as, for $GITHUB_OUTPUT

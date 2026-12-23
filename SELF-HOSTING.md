@@ -17,6 +17,8 @@ The full table of what a copy sets and what every copy shares is in [docs/archit
 
 **The main path is a fork of this repository with GitHub Actions**, which is how the platform runs. Every merge to `main` applies the configuration and deploys what changed, as the limited identity `infra-config`. [Without GitHub Actions](#10-without-github-actions) covers the other path.
 
+**When the platform moves on.** [CHANGELOG.md](CHANGELOG.md) says, step by step, what you must know or do when you take a newer `main` of this repository into your fork. Read it before you merge one.
+
 ## 2. Before you start
 
 You need:
@@ -151,6 +153,8 @@ Your fork also carries the platform's list, `deploy/production.json` and the fil
 
 From then on, every merge that changes what the workflow watches applies the configuration again.
 
+**What a merge never does is delete.** The job `Configuration` plans first and applies that very plan. If the plan deletes or replaces anything of your project, the job stops with nothing applied and names each, a secret of a job that it would only let go among them: the checks of a pull request do not see your project, so this is the first place where it shows. If something of the list is not meant to go, mend the configuration with a new pull request. If all of it is, run **Deploy** by hand on `main` with **destroy** chosen. If the service or a job of `api` is among what is replaced, choose **api** in the same run too: it comes back with the image of `api_image`, your first one, and only a deployment of `api` brings it to the release of your list. Then open the run that stopped and choose "Re-run failed jobs": it ships the parts of the list that waited. One replacement needs no word: a resource whose creation failed, as a service whose first revision did not become ready, is made anew by the next run. This guard is held by a test on a small module, and has not stopped a real deployment yet.
+
 ## 7. Sign-in with Google
 
 The configuration turns your project to Identity Platform and holds its settings: two authorized domains, no email, phone or anonymous sign-in, no request logging. Turning on Google as a provider is one step in the console. "The IAP OAuth Admin API was shut down on March 19, 2026" ([Programmatically create OAuth clients for IAP](https://docs.cloud.google.com/iap/docs/programmatic-oauth-clients), updated 2026-10-26), and a provider in the module would keep the client's secret in the state.
@@ -188,7 +192,7 @@ The deployment ships what `deploy/` names. A pull request that changes it is che
 - **`deploy/production/legal/`** — your own legal texts, if your copy has them: the privacy policy, the terms and the consents your `api` gives your learners in place of the platform's. The folder holds `VERSION`, `legal.yaml` and `texts/` alone, in the layout of `spec`'s part `legal/` (`spec/legal/README.md`), with a privacy policy whose section "Who we are" names you, and nothing but files and folders: a link is refused. Check it with `just -f spec/justfile legal-check-dir deploy/production/legal`. The pull request's check `Deploy` runs the same whenever it checks the list. The deployment lays the folder over `api`'s image at `/etc/api/legal` and names that path in `API_LEGAL_DIR`. `api`'s job `check` refuses a folder that breaks the part's rules before the migrations, and so does its service before a revision takes traffic. Without the folder, `api` gives the platform's texts, the texts of its tag of `spec`. `api` gives the texts to anyone, with no token: they hold no learner's data and no secret.
 - **Platform AI**, if your copy opens it. `api` calls a provider only by your own key and only where your facts and your rung admit it. In `tofu/production.auto.tfvars`:
   - `api_catalog_modules`, the IDs of the modules your catalog gives, such as `["novatrail/olympiad-tasks-1", "novatrail/check-board"]`. Left out, the catalog gives every module of the release. `api`'s job `check` refuses an ID the release does not hold, before the migrations;
-  - `api_reading_mode`, how `api` reads handwriting: `pair`, the default, two readers whose readings must agree, or `single`, Claude Haiku 5.5 at `medium` alone, as the platform reads. `api` reads it from v0.1.58, and its job `check` refuses another value, before the migrations;
+  - `api_reading_mode`, how `api` reads handwriting: `single`, the default, Claude Haiku 5.5 at `medium` alone, as the platform reads, or `pair`, two readers whose readings must agree. `api` reads it from v0.1.58, and its job `check` refuses another value, before the migrations;
   - `api_anthropic_key_version`, the version of the secret `api-anthropic-key` the service mounts. The configuration makes the secret empty. Set a spend limit for the key's workspace at Anthropic first. Then add the key in Cloud Shell, typed and never shown, and name the version it prints, such as `"1"`, in the pull request that sets it:
 
     ```bash
@@ -251,6 +255,24 @@ After a merge, the workflow delivers only the parts of the list that changed: `a
 
    Each code makes one account, and you hand it to the learner yourself. A learner who signs in with Google and gives the code has an account.
 
+   **The debug mode of the models** is a right of an account, and an account made by a code has it off. With it the account chooses which model serves the calls of a task from paper, past the admission list, and sees what every call of a model made for it returned and cost, in each of its profiles. So give it to yourself or to a person who debugs the models with you, and never to an account that holds a child's profile. The person signs in and gives their code first. Then find them in the Firebase console, Authentication → Users, and copy their User UID. This block asks for it, so that it stays out of the shell's history:
+
+   ```bash
+   (
+     set -euo pipefail
+     cd ~ && rm -f api
+     trap 'rm -f ~/api' EXIT
+     curl -fsSLo api https://github.com/altnovatrail/api/releases/download/<tag>/api_<tag>_linux_amd64
+     echo "<sha256 of the binary>  api" | sha256sum --check
+     chmod +x api
+     export API_DATABASE_URL="$(gcloud secrets versions access latest --secret=api-database-url --project=<project_id>)"
+     read -rp "User UID: " uid
+     ./api debug-access grant "$uid"     # or revoke, to take the right back
+   )
+   ```
+
+   It prints `granted` or `revoked`, and the account has the right, or not, from its next request. "no account has this UID, or it is being deleted" means that the person has not given their code yet, or that the UID is another project's. Do not run the command as an execution of a job: the call that starts the job would carry the UID into Cloud Run, while `api` itself writes it neither in its output nor in its log.
+
 ## 10. Without GitHub Actions
 
 You can run every step by hand with the same recipes, but as **your own account rather than `infra-config`**. You still need the GitHub repository of your fork. `bootstrap.sh` and the configuration build the pool and its provider for its subject, and they cannot be left out. A copy not on GitHub at all would have to change both, and that is not supported. The limits put on the configuration's identity, `infra-config`, then do not hold. Whatever your account may do, the apply may do. Prefer the fork with Actions.
@@ -262,7 +284,7 @@ read -rp "Operator's email: " TF_VAR_operator_email && export TF_VAR_operator_em
 
 tofu -chdir=tofu init -backend-config=backend.hcl -lockfile=readonly
 tofu -chdir=tofu plan                       # read what it will change
-just ci-tf-apply                            # apply it
+just ci-tf-apply                            # plan again and apply it; `just ci-tf-apply true` lets the plan delete
 just ci-tf-outputs /tmp/outputs.json        # the outputs the deployment reads
 
 just deploy-check                           # the list, as a pull request would check it
@@ -285,6 +307,45 @@ The workflow's checks of `main` and of the environments do not apply either, so 
 ## 11. Logs, region and what only the platform has
 
 - **Logs** are kept as on the platform. Cloud Run's request logs, which hold the client's IP address, are excluded before storage. Your logs are kept 30 days in your region, and Google's audit logs 400 days. The reads of your secrets' versions are audited and kept with your logs, with the reader's email and IP address — your service accounts', your CI's and yours —, so that a breach shows who read a connection string; they add to your log volume, which is free up to 50 GiB a project a month (sources 7.1).
+- **What platform AI called and cost.** `api` writes a line `ai_usage` into its log for each model it asked, with the tokens and the cost by `tutor`'s prices, and nothing of who asked. In Cloud Shell, this block reads the last seven days and prints two tables:
+
+  ```bash
+  gcloud logging read 'resource.type="cloud_run_revision" AND jsonPayload.message="ai_usage"' --project=<project_id> --bucket=default-<region> --location=<region> --view=_AllLogs --freshness=7d --limit=100000 --format=json > ~/ai-usage.json
+
+  # Each call: when, the method, how it ended, the models asked, USD.
+  jq -r 'def sec: .[:19] + "Z" | fromdateiso8601;
+    [.[] | .jsonPayload + {at: .timestamp}] | sort_by(.at)
+    | reduce .[] as $l ([];
+        if length > 0 and .[-1].method == $l.method and .[-1].ms == $l.duration_ms and ($l.at | sec) - (.[-1].at | sec) <= 1
+        then .[-1].models += [$l.model] | .[-1].usd += ($l.cost_micro_usd // 0)
+        else . + [{at: $l.at, method: $l.method, ms: $l.duration_ms, outcome: $l.ai_outcome, models: [$l.model // "no answer"], usd: ($l.cost_micro_usd // 0)}] end)
+    | .[] | [.at[:19], (.method | split("/") | last), .outcome, (.models | join(" + ")), .usd / 1e6] | @tsv' ~/ai-usage.json
+
+  # Each day of UTC, method and model: calls, those priced at their worst, tokens of input, written to the cache, read from it and of output, USD.
+  jq -r '[.[] | .jsonPayload + {day: .timestamp[:10]} | select(.model)] | group_by([.day, .method, .model])[]
+    | [.[0].day, (.[0].method | split("/") | last), .[0].model, length, (map(select(.billed | not)) | length),
+       (map(.input_tokens) | add), (map(.cache_write_tokens) | add), (map(.cache_read_tokens) | add), (map(.output_tokens) | add),
+       (map(.cost_micro_usd) | add) / 1e6] | @tsv' ~/ai-usage.json
+
+  rm ~/ai-usage.json
+  ```
+
+  - **One reader or two.** With `api_reading_mode` `single`, a `SubmitWork` that checks a handwritten task of a module names one model, Haiku. Two models joined by `+` are the mode `pair`. A task from paper is a `SubmitWork` too, and may name up to three, asked in turn.
+  - **Against the provider's bill.** Compare the second table's sums with the cost the provider's console shows for the key's workspace on the same days. A call on a learner's own key is in the log and not on your bill. A call that no model answered has no cost in the log and may have one on the bill.
+  - **What the quota counted** is in the database `api`, of your key's calls alone, and only for the last days: the daily job deletes a day's counters a day after it ends. In the SQL Editor of your Neon project, on the database `api`:
+
+    ```sql
+    SELECT day_start, day_end, count(*) AS accounts,
+           round(sum(spent_micro_usd) / 1e6, 6) AS spent_usd,
+           round(sum(reserved_micro_usd) / 1e6, 6) AS reserved_usd
+    FROM account_quota
+    GROUP BY day_start, day_end
+    ORDER BY day_start;
+
+    SELECT closed_at FROM platform_ai;
+    ```
+
+    A day here is the family's, by its device's clock. The sum may stand above the log's: a call whose cost is not known is counted by its reserve. `reserved_usd` is not zero only while a call is going, or after one that was cut off. The second query gives a time only while platform AI is closed by the provider's limit on your key.
 - **Traces.** Cloud Run traces some requests by itself. Cloud Trace's API stays on, because Cloud Scheduler depends on it, so traces may come. They are kept in your region.
 - **Region.** Everything regional is in yours. What the platform decided about its learners' region is the platform's.
 - **Only the platform's:**
@@ -293,7 +354,8 @@ The workflow's checks of `main` and of the environments do not apply either, so 
   - the platform's deployment facts.
 
   None of them reaches a copy.
-- **A breach of your learners' data.** [BREACH.md](BREACH.md) is the procedure for one. Its part 1 fits your copy as it is: read your project, region and Neon project for the platform's. Its part 2 is the law that binds the platform's operator, in Texas. Write your own part 2 from the laws that bind you, and keep the records of your cases outside your fork.
+- **A breach of your learners' data.** [BREACH.md](BREACH.md) is the procedure for one. Its part 1 fits your copy as it is: read your project, region and Neon project for the platform's. Its part 2 is what the platform's operator, a company in Texas, does by the breach laws of the US states and by the GDPR. Write your own part 2 from the laws that bind you, and keep the records of your cases outside your fork.
+- **A request about somebody's data.** [DATA-REQUESTS.md](DATA-REQUESTS.md) is the platform's procedure for a person who asks to see, correct, copy or delete their data. Its steps in the app, the database and the bucket fit your copy; the deadlines and the letters are those of the platform's privacy policy, so bring them in line with yours. Its log is kept a year in your operator's bucket, under `requests/`, by a rule `tofu/bootstrap.sh` puts there.
 
 ## 12. Running the whole platform on one machine
 
