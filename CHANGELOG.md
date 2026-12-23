@@ -9,7 +9,7 @@ For the owner of a self-hosted copy ([SELF-HOSTING.md](SELF-HOSTING.md)): what t
 3. A step that says **run `just bootstrap` first** needs it before you merge, with the same addresses as before ([Bootstrap](SELF-HOSTING.md#4-bootstrap)).
 4. Several steps may go in one merge, but `api` only goes up: the deployment refuses a release lower than the one that serves.
 
-## Next, not on `main` yet
+## 2026-12-24 — a plan that deletes stops, and the requests about data ([#183](https://github.com/altnovatrail/infra/pull/183))
 
 - **Run `just bootstrap` first.** Your operator's bucket gets a rule that erases what lies under `requests/` 365 days after it is written: the log of the requests about data.
 - **A deployment no longer deletes by itself.** The job `Configuration` stops, with nothing applied, when its plan would delete or replace anything of your project, and names each. To let it, run `Deploy` by hand with **destroy** chosen, and with **api** too when the service or a job of `api` is replaced ([First apply](SELF-HOSTING.md#6-first-apply)). Without GitHub Actions it is `just ci-tf-apply true`.
