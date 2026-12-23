@@ -14,7 +14,6 @@ For the owner of a self-hosted copy ([SELF-HOSTING.md](SELF-HOSTING.md)): what t
 - **Run `just bootstrap` first.** Your operator's bucket gets a rule that erases what lies under `requests/` 365 days after it is written: the log of the requests about data.
 - **A deployment no longer deletes by itself.** The job `Configuration` stops, with nothing applied, when its plan would delete or replace anything of your project, and names each. To let it, run `Deploy` by hand with **destroy** chosen, and with **api** too when the service or a job of `api` is replaced ([First apply](SELF-HOSTING.md#6-first-apply)). Without GitHub Actions it is `just ci-tf-apply true`.
 - **Before you raise `api` above v0.1.107:** its migrations stop while the table `consent_forms` of the database `api` names a scan of a parent's form. Nothing has written there since `api` v0.1.103. `SELECT count(*) FROM consent_forms;` in your database must say 0. If it does not, erase each scan in its bucket and then its row.
-- **Before you allow another country,** see that `app` has its helplines ([Deploying](SELF-HOSTING.md#9-deploying), step 6).
 - [DATA-REQUESTS.md](DATA-REQUESTS.md) is new, the procedure for a person's request about their data, and part 2 of [BREACH.md](BREACH.md) is written anew. The deadlines and the letters of both are the platform's: bring yours in line with your own laws and privacy policy.
 
 ## 2026-12-23 — every model admitted by a measurement ([#182](https://github.com/altnovatrail/infra/pull/182))

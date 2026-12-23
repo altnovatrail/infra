@@ -261,7 +261,7 @@ A deployment that did not get through is repeated by rerunning its jobs, or fixe
 3. `Deploy` with **api** — `check` and `migrate`;
 4. a pull request with `api_serving = true` — the service, the schedule of `sweep` and the release of `app`;
 5. `Deploy` with **api** — the revision, all the traffic to it, and `after`;
-6. the operator in Cloud Shell, with the binary of the release of `api` and the pooler's string from the secret — `api countries allow <country>`, only for a country whose helplines `app` has in its list, and `api invite` for each learner.
+6. the operator in Cloud Shell, with the binary of the release of `api` and the pooler's string from the secret — `api countries allow <country>` and `api invite` for each learner.
 
 **Self-hosting** — the same directory `deploy/` with its own `deployment.json` and facts, the same checks and steps in its own project and its own private registry. The signed release files are the same for everyone (Т-20).
 
