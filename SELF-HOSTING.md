@@ -17,6 +17,8 @@ The full table of what a copy sets and what every copy shares is in [docs/archit
 
 **The main path is a fork of this repository with GitHub Actions**, which is how the platform runs. Every merge to `main` applies the configuration and deploys what changed, as the limited identity `infra-config`. [Without GitHub Actions](#10-without-github-actions) covers the other path.
 
+**When the platform moves on.** [CHANGELOG.md](CHANGELOG.md) says, step by step, what you must know or do when you take a newer `main` of this repository into your fork. Read it before you merge one.
+
 ## 2. Before you start
 
 You need:
@@ -151,6 +153,8 @@ Your fork also carries the platform's list, `deploy/production.json` and the fil
 
 From then on, every merge that changes what the workflow watches applies the configuration again.
 
+**What a merge never does is delete.** The job `Configuration` plans first and applies that very plan. If the plan deletes or replaces anything of your project, the job stops with nothing applied and names each, a secret of a job that it would only let go among them: the checks of a pull request do not see your project, so this is the first place where it shows. If something of the list is not meant to go, mend the configuration with a new pull request. If all of it is, run **Deploy** by hand on `main` with **destroy** chosen. If the service or a job of `api` is among what is replaced, choose **api** in the same run too: it comes back with the image of `api_image`, your first one, and only a deployment of `api` brings it to the release of your list. Then open the run that stopped and choose "Re-run failed jobs": it ships the parts of the list that waited. One replacement needs no word: a resource whose creation failed, as a service whose first revision did not become ready, is made anew by the next run. This guard is held by a test on a small module, and has not stopped a real deployment yet.
+
 ## 7. Sign-in with Google
 
 The configuration turns your project to Identity Platform and holds its settings: two authorized domains, no email, phone or anonymous sign-in, no request logging. Turning on Google as a provider is one step in the console. "The IAP OAuth Admin API was shut down on March 19, 2026" ([Programmatically create OAuth clients for IAP](https://docs.cloud.google.com/iap/docs/programmatic-oauth-clients), updated 2026-10-26), and a provider in the module would keep the client's secret in the state.
@@ -188,7 +192,7 @@ The deployment ships what `deploy/` names. A pull request that changes it is che
 - **`deploy/production/legal/`** — your own legal texts, if your copy has them: the privacy policy, the terms and the consents your `api` gives your learners in place of the platform's. The folder holds `VERSION`, `legal.yaml` and `texts/` alone, in the layout of `spec`'s part `legal/` (`spec/legal/README.md`), with a privacy policy whose section "Who we are" names you, and nothing but files and folders: a link is refused. Check it with `just -f spec/justfile legal-check-dir deploy/production/legal`. The pull request's check `Deploy` runs the same whenever it checks the list. The deployment lays the folder over `api`'s image at `/etc/api/legal` and names that path in `API_LEGAL_DIR`. `api`'s job `check` refuses a folder that breaks the part's rules before the migrations, and so does its service before a revision takes traffic. Without the folder, `api` gives the platform's texts, the texts of its tag of `spec`. `api` gives the texts to anyone, with no token: they hold no learner's data and no secret.
 - **Platform AI**, if your copy opens it. `api` calls a provider only by your own key and only where your facts and your rung admit it. In `tofu/production.auto.tfvars`:
   - `api_catalog_modules`, the IDs of the modules your catalog gives, such as `["novatrail/olympiad-tasks-1", "novatrail/check-board"]`. Left out, the catalog gives every module of the release. `api`'s job `check` refuses an ID the release does not hold, before the migrations;
-  - `api_reading_mode`, how `api` reads handwriting: `pair`, the default, two readers whose readings must agree, or `single`, Claude Haiku 5.5 at `medium` alone, as the platform reads. `api` reads it from v0.1.58, and its job `check` refuses another value, before the migrations;
+  - `api_reading_mode`, how `api` reads handwriting: `single`, the default, Claude Haiku 5.5 at `medium` alone, as the platform reads, or `pair`, two readers whose readings must agree. `api` reads it from v0.1.58, and its job `check` refuses another value, before the migrations;
   - `api_anthropic_key_version`, the version of the secret `api-anthropic-key` the service mounts. The configuration makes the secret empty. Set a spend limit for the key's workspace at Anthropic first. Then add the key in Cloud Shell, typed and never shown, and name the version it prints, such as `"1"`, in the pull request that sets it:
 
     ```bash
@@ -230,7 +234,9 @@ After a merge, the workflow delivers only the parts of the list that changed: `a
 3. Run `Deploy` by hand with **api** chosen. It adds a version of the facts, runs the check of the configuration on exactly that version, then the migrations. A job that fails stops the run there; its own log is in Cloud Run → Jobs → the job → its execution → Logs, and the run's log says only which job it was.
 4. Set `api_serving = true`, and merge. The values of the four connection strings must be there by now ([Your list](#8-your-list)): the service reads the pooler's at its start, and without them its first revision does not become ready. The service is made, and with it the schedule of `sweep`, every day at 09:00 UTC: before it, the databases are not migrated yet. Run **api** again to roll it out: a revision, all traffic to it, then the job `after`. If `after` fails, the new revision serves already, and that run ships no `app`. If you named an operator, they get a mail when a run of `sweep` fails, and when `sweep` has completed no run in 25 hours: Cloud Scheduler did not call it, or the schedule is paused. That second mail may come once before the first run at 09:00 UTC, while the job has no run yet. A job by the clock runs every day and takes 3000s at most: the configuration refuses another schedule or timeout in `api_jobs`, because the second alert looks 25 hours back.
 5. The run of the merge that sets `api_serving = true` ships `app` too: the build with your `/deployment.json` to `https://<project_id>.web.app`. Until then a run holds `app` back and says so, and a release of `app` started by hand refuses while the configuration has no service; it refuses too a `/deployment.json` whose `api` is not `api_origin` or whose `widgets` is not `widgets_url`.
-6. Let your learners in. `api` takes nobody from a country you have not allowed, and an account is made only by an invite code. Both are commands of `api`'s binary that you run yourself, not jobs of the deployment: "a job's output is kept in its log, the code with it" (`api`'s `docs/build.md`, «Commands»). In Cloud Shell, with the binary of your list's release checked against its sha256 in `deploy/production.json` and the pooler's string read from its secret:
+6. Let your learners in. **Allow a country only once its helplines are recorded.** A child's Help and the texts for children promise the number of a helpline, and `app` shows one only for a country of its list, `HELPLINES` in `src/app/helplines.ts` of [`app`](https://github.com/altnovatrail/app) at the tag your list names. Look there before the command below: no program checks it, since the allowed countries are in `api`'s database and not in your configuration. A number comes from the helpline's own site, read by the rules of "Child helplines" in `docs/sources.md` of [`spec`](https://github.com/altnovatrail/spec); a country that is missing waits for a release of `app` that has it.
+
+   `api` takes nobody from a country you have not allowed, and an account is made only by an invite code. Both are commands of `api`'s binary that you run yourself, not jobs of the deployment: "a job's output is kept in its log, the code with it" (`api`'s `docs/build.md`, «Commands»). In Cloud Shell, with the binary of your list's release checked against its sha256 in `deploy/production.json` and the pooler's string read from its secret:
 
    ```bash
    (
@@ -240,7 +246,7 @@ After a merge, the workflow delivers only the parts of the list that changed: `a
      echo "<sha256 of the binary>  api" | sha256sum --check
      chmod +x api
      export API_DATABASE_URL="$(gcloud secrets versions access latest --secret=api-database-url --project=<project_id>)"
-     ./api countries allow US     # once for each country, here the platform's own
+     ./api countries allow US     # once for each country whose helplines app has, here the platform's own
      ./api countries list
      ./api invite                 # once for each learner: its last line is the code
    )
@@ -280,7 +286,7 @@ read -rp "Operator's email: " TF_VAR_operator_email && export TF_VAR_operator_em
 
 tofu -chdir=tofu init -backend-config=backend.hcl -lockfile=readonly
 tofu -chdir=tofu plan                       # read what it will change
-just ci-tf-apply                            # apply it
+just ci-tf-apply                            # plan again and apply it; `just ci-tf-apply true` lets the plan delete
 just ci-tf-outputs /tmp/outputs.json        # the outputs the deployment reads
 
 just deploy-check                           # the list, as a pull request would check it

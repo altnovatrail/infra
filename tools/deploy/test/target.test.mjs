@@ -363,6 +363,8 @@ test("the workflow: every job after target asks again on a retry, signs in only 
   const environments = { config: "production-config", widgets: hosting, api: "\\$\\{\\{ needs\\.config\\.outputs\\.deploy_environment \\}\\}", app: hosting };
   assert.match(jobs.config.join("\n"), /run: just ci-deploy-environments production-config "\$DEPLOY_ENVIRONMENT" "\$HOSTING_ENVIRONMENT"/, "config checks the environments");
   assert.match(jobs.config.join("\n"), /actions: read/, "config reads the environments");
+  // A merge has no inputs: only a run by hand tells the apply that it may delete.
+  assert.match(jobs.config.join("\n"), /DESTROY: \$\{\{ inputs\.destroy \}\}\n\s+run: just ci-tf-apply "\$\{DESTROY:-false\}"/, "config deletes only when told by hand");
   for (const [job, environment] of Object.entries(environments)) {
     const body = jobs[job].join("\n");
     assert.match(body, new RegExp(`^ {4}environment: ${environment}$`, "m"), job);

@@ -11,7 +11,7 @@ It has two parts:
 
 - in the closing task of every epic of `infra` (RUN.md);
 - after every breach;
-- before a new group of learners: the first child outside the author's family, a new country (`api countries allow`), the first learner from the EU, the EEA or the United Kingdom.
+- before a new group of learners: the first child outside the author's family, a new country (`api countries allow`, only once its helplines are recorded in `docs/sources.md` of `spec` and stand in `src/app/helplines.ts` of `app`), the first learner from the EU, the EEA or the United Kingdom.
 
 A task of `infra` that changes what part 1 names keeps part 1 true in the same change: a place of learners' data, a secret, a right, a log.
 
@@ -90,7 +90,7 @@ An upload page that reached the wrong person can only add files, and its policy 
 
 **Your own Google, Neon or GitHub account was taken.** Change its password, sign out every session, check its second factor, and then go through the places of learners' data, in the table above, that this account opens.
 
-**Last resort.** `api_serving = false` in `tofu/production.auto.tfvars` and an apply remove the service of `api`: the platform stops for everyone until it comes back. To bring it back, set it to `true`, apply and then run `just deploy-api` at once. The apply makes the service from `api_image`, the image of the first deployment, and `just deploy-api` moves it to the release of the list.
+**Last resort.** `api_serving = false` in `tofu/production.auto.tfvars` and an apply remove the service of `api`: the platform stops for everyone until it comes back. The deployment refuses a plan that deletes, so the merge alone does not do it: once its job `Configuration` has stopped and named the service among what goes, run it by hand with the right to delete, `gh workflow run deploy.yml -f destroy=true`. To bring it back, set it to `true`, apply and then run `just deploy-api` at once. The apply makes the service from `api_image`, the image of the first deployment, and `just deploy-api` moves it to the release of the list.
 
 ### 4. Find out what happened
 
@@ -359,7 +359,7 @@ When more than 500 people are told, tell Equifax, Experian and TransUnion on the
 
 - **72 hours** after you became aware of the breach, tell the data protection authority. Only a breach "unlikely to result in a risk to the rights and freedoms of natural persons" is not told, and then the record says why. Later than 72 hours, tell it all the same, with the reasons for the delay. Do not wait to know everything: the law lets you send the rest in parts.
 - **What it holds:** the nature of the breach, with the kinds and the approximate numbers of people and of records; whom to ask, with contacts; the likely consequences; what was done and what will be.
-- **Which authority.** For the United Kingdom, the Information Commission. For the EU and the EEA, the authority of the country where the people affected live, one notice to each such country; the representative, once appointed, helps with it. The site of each authority has its form. This procedure names none, since no country is open yet: the task that opens the first one writes them here.
+- **Which authority.** For the United Kingdom, the Information Commission. For the EU and the EEA, the authority of the country where the people affected live, one notice to each such country; the representative, once appointed, helps with it. The site of each authority has its form. This procedure names none, since no country is open yet: the task that opens the first one writes them here, and sees first that the country's helplines are recorded and in `app`.
 - **The people** hear "without undue delay" when the risk to them is high. The letter above has what the law asks, once "What Happened?" also says what may come of the breach for them. Do not wait for day 30: send it as soon as it is ready.
 - **The record** of part 1 is also the record this law asks for. It is kept for every breach, told or not.
 

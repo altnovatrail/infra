@@ -225,7 +225,7 @@ The release signs in with an access token of `hosting-publish` from `gcloud`, an
 | Job | Environment and service account | What it does |
 |---|---|---|
 | `target` | none, without sign-in | is `main` at the commit? is the project up? which parts of the list changed against the last run that deployed; without `api_image`, only the image of `api` |
-| `config` | `production-config`, `infra-config` | `just ci-tf-apply`; the module's outputs as an artifact; all three environments exist and run only from `main` — `just ci-deploy-environments` |
+| `config` | `production-config`, `infra-config` | `just ci-tf-apply`: a plan, refused when it deletes or replaces anything unless the run is by hand with `destroy`, and the apply of that plan; the module's outputs as an artifact; all three environments exist and run only from `main` — `just ci-deploy-environments` |
 | `widgets` | the output `hosting_environment`, by default `production-hosting`; `hosting-publish` | `just deploy-widgets`, whenever `api` or `app` changed |
 | `api` | the output `deploy_environment`, by default `production`; `api-deploy` | `just deploy-api`, `deploy-api-facts` or `deploy-api-image` — while there is no `api_image`, or by hand —, after `widgets` if it ran and passed |
 | `app` | the output `hosting_environment`; `hosting-publish` | `just deploy-app`, after `widgets` and `api` if they ran and passed |
@@ -261,7 +261,7 @@ A deployment that did not get through is repeated by rerunning its jobs, or fixe
 3. `Deploy` with **api** — `check` and `migrate`;
 4. a pull request with `api_serving = true` — the service, the schedule of `sweep` and the release of `app`;
 5. `Deploy` with **api** — the revision, all the traffic to it, and `after`;
-6. the operator in Cloud Shell, with the binary of the release of `api` and the pooler's string from the secret — `api countries allow <country>` and `api invite` for each learner.
+6. the operator in Cloud Shell, with the binary of the release of `api` and the pooler's string from the secret — `api countries allow <country>`, only for a country whose helplines `app` has in its list, and `api invite` for each learner.
 
 **Self-hosting** — the same directory `deploy/` with its own `deployment.json` and facts, the same checks and steps in its own project and its own private registry. The signed release files are the same for everyone (Т-20).
 

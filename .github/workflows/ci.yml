@@ -89,6 +89,7 @@ jobs:
           spec/tools/toolchain/toolchain.sh run just ci-tofu-test
           spec/tools/toolchain/toolchain.sh run just ci-tofu
           spec/tools/toolchain/toolchain.sh run just tf-check
+          spec/tools/toolchain/toolchain.sh run just ci-tf-apply-test
           spec/tools/toolchain/toolchain.sh run just ci-shellcheck-test
           spec/tools/toolchain/toolchain.sh run just ci-shellcheck
           spec/tools/toolchain/toolchain.sh run just bootstrap-test
