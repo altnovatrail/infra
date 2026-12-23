@@ -46,7 +46,7 @@
 
 ## 2. To decide when detailed
 
-The points of the card's "To decide when detailed", and those this repository added beyond the card's list — a subsection for each, the two points about the rollout in one, 2.2. All are decided: each says what was decided, and the design is under [How it is built](#3-how-it-is-built). A new open point becomes a subsection here, with its options and a recommendation; a question that goes beyond this repository goes «в реестр spec».
+The points of the card's "To decide when detailed", and those this repository added beyond the card's list — a subsection for each, the two points about the rollout in one, 2.2. All are decided: each says what was decided, and the design is under [How it is built](#3-how-it-is-built). A new open point becomes a subsection here, with its options and a recommendation; a question that goes beyond this repository is a row «For spec's registers».
 
 ### 2.1. Region (П-11)
 
@@ -104,7 +104,7 @@ The recipes of the checks and of the deployment run without GitHub Actions too �
 
 | Repository | What `infra` takes | What `infra` gives |
 |---|---|---|
-| `spec` | the rules, `release-verify`, the admission table and the format of `/deployment.json` — the part `deployment/` with its own version, a schema at a permanent path and reading vectors | the rows «в реестр spec» of table 3, [run/QUESTIONS.md](../run/QUESTIONS.md) |
+| `spec` | the rules, `release-verify`, the admission table and the format of `/deployment.json` — the part `deployment/` with its own version, a schema at a permanent path and reading vectors | the rows «For spec's registers» of table 3, [run/QUESTIONS.md](../run/QUESTIONS.md) |
 | `api` | the release's binary and `Dockerfile` by the build contract, the commands of the configuration check, of the migrations, of the job after the deployment and of `sweep` | the image, the revision and the jobs, the facts file — the path in `API_ADMISSION_FACTS_FILE`, the rung — in `API_ADMISSION_RUNG`, the mode of reading — in `API_READING_MODE`, the catalog's list — in `API_CATALOG_MODULES`, the platform's key of Anthropic — the path in `API_ANTHROPIC_KEY_FILE`, the databases' connection strings from the secrets, `API_APP_ORIGIN`, the schedule of `sweep`, the address `*.run.app` |
 | `app` | the build's archive with `deployment.schema.json`, `csp.json`, `NOTICE` and `LICENSE` | `/deployment.json`, the headers, the origin `web.app` and the authorized domain of Firebase, the widgets' site its page frames |
 | `modules` | through `api`'s `modules.json` at the list's tag: the release's index and the archives of the packages that pin widgets, by `release-verify` and the chain of digests | each bundle on the widgets' site, under its own policy |
