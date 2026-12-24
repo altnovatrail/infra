@@ -377,6 +377,18 @@ variable "api_catalog_modules" {
   }
 }
 
+variable "api_new_profile_modules" {
+  description = "The modules a new profile starts with, API_NEW_PROFILE_MODULES of the service and of the jobs of the check: the IDs connected to it as it is made, each that suits its learner. Empty, the variable is not set and a new profile has no module connected. An ID the catalog's list leaves out, or the pinned index of the release does not hold, stops api check before the migrations."
+  type        = list(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition     = length(distinct(var.api_new_profile_modules)) == length(var.api_new_profile_modules) && (length(var.api_catalog_modules) == 0 || length(setsubtract(var.api_new_profile_modules, var.api_catalog_modules)) == 0) && alltrue([for id in var.api_new_profile_modules : can(regex("^[a-z][a-z0-9]*(-[a-z0-9]+)*/[a-z][a-z0-9]*(-[a-z0-9]+)*$", id)) && length(id) <= 128])
+    error_message = "api_new_profile_modules lists module IDs, each a module ID of spec's format that api_catalog_modules names too when it names any, none twice."
+  }
+}
+
 variable "api_anthropic_key_version" {
   description = "The version of the secret api-anthropic-key, the platform's key of Anthropic, that api's service mounts as a file, its path in API_ANTHROPIC_KEY_FILE: an exact version, which the operator adds before the merge that names it. Unset, the service has no key, and platform AI has no route to a provider. The key itself never enters this repository."
   type        = string

@@ -198,8 +198,8 @@ run "the_service_is_made_with_the_first_image" {
   }
 
   assert {
-    condition     = length([for e in google_cloud_run_v2_service.api[0].template[0].containers[0].env : e if contains(["API_CATALOG_MODULES", "API_ANTHROPIC_KEY_FILE", "API_ANTHROPIC_KEY"], e.name)]) == 0
-    error_message = "By default the service is told no list of modules, so the catalog gives the whole pinned index, and no key of a provider."
+    condition     = length([for e in google_cloud_run_v2_service.api[0].template[0].containers[0].env : e if contains(["API_CATALOG_MODULES", "API_NEW_PROFILE_MODULES", "API_ANTHROPIC_KEY_FILE", "API_ANTHROPIC_KEY"], e.name)]) == 0
+    error_message = "By default the service is told no list of modules, so the catalog gives the whole pinned index and a new profile starts with none, and no key of a provider."
   }
 
   assert {
@@ -468,6 +468,7 @@ run "the_rung_the_catalog_and_the_key_reach_the_service_and_the_check" {
     api_admission_rung        = "author"
     api_reading_mode          = "single"
     api_catalog_modules       = ["novatrail/olympiad-tasks-1", "novatrail/check-board"]
+    api_new_profile_modules   = ["novatrail/check-board"]
     api_anthropic_key_version = "3"
   }
 
@@ -475,14 +476,15 @@ run "the_rung_the_catalog_and_the_key_reach_the_service_and_the_check" {
     condition = alltrue([for env in [google_cloud_run_v2_service.api[0].template[0].containers[0].env, google_cloud_run_v2_job.api["check"].template[0].template[0].containers[0].env] :
       one([for e in env : e.value if e.name == "API_ADMISSION_RUNG"]) == "author" &&
       one([for e in env : e.value if e.name == "API_READING_MODE"]) == "single" &&
-      one([for e in env : e.value if e.name == "API_CATALOG_MODULES"]) == "novatrail/olympiad-tasks-1,novatrail/check-board"
+      one([for e in env : e.value if e.name == "API_CATALOG_MODULES"]) == "novatrail/olympiad-tasks-1,novatrail/check-board" &&
+      one([for e in env : e.value if e.name == "API_NEW_PROFILE_MODULES"]) == "novatrail/check-board"
     ])
-    error_message = "The service and the job of the check are told the rung author, the mode single and the list of modules, by commas, in its order."
+    error_message = "The service and the job of the check are told the rung author, the mode single, the list of modules, by commas, in its order, and the modules of a new profile."
   }
 
   assert {
     condition = alltrue([for name in ["migrate", "after", "sweep"] :
-      length([for e in google_cloud_run_v2_job.api[name].template[0].template[0].containers[0].env : e if contains(["API_ADMISSION_RUNG", "API_CATALOG_MODULES", "API_ANTHROPIC_KEY_FILE"], e.name)]) == 0
+      length([for e in google_cloud_run_v2_job.api[name].template[0].template[0].containers[0].env : e if contains(["API_ADMISSION_RUNG", "API_CATALOG_MODULES", "API_NEW_PROFILE_MODULES", "API_ANTHROPIC_KEY_FILE"], e.name)]) == 0
     ])
     error_message = "The jobs of the other parts are told neither the rung, nor the list, nor the key."
   }
@@ -578,6 +580,27 @@ run "a_module_named_twice_or_not_an_id_is_refused" {
   }
 
   expect_failures = [var.api_catalog_modules]
+}
+
+run "a_new_profiles_module_named_twice_is_refused" {
+  command = plan
+
+  variables {
+    api_new_profile_modules = ["novatrail/check-board", "novatrail/check-board"]
+  }
+
+  expect_failures = [var.api_new_profile_modules]
+}
+
+run "a_new_profiles_module_the_catalog_leaves_out_is_refused" {
+  command = plan
+
+  variables {
+    api_catalog_modules     = ["novatrail/check-board"]
+    api_new_profile_modules = ["novatrail/olympiad-tasks-1"]
+  }
+
+  expect_failures = [var.api_new_profile_modules]
 }
 
 run "the_key_by_latest_is_refused" {

@@ -18,7 +18,7 @@ For the owner of a self-hosted copy ([SELF-HOSTING.md](SELF-HOSTING.md)): what t
 
 ## 2026-12-23 — every model admitted by a measurement ([#182](https://github.com/altnovatrail/infra/pull/182))
 
-- **If your rung is `author`,** raise `api` to v0.1.107 or later, or set the rung to `full`. The releases from v0.1.60 to v0.1.106 also admit, at `author`, models that no eval has measured, by the word of the platform's author, which was given for the platform's own deployment.
+- **If your rung is `author`,** take `api` v0.1.107 or v0.1.108 and stay there until a step here names a later one, or set the rung to `full`. The releases from v0.1.60 to v0.1.106, and those after v0.1.108, also admit, at `author`, models that no eval has admitted, by the word of the platform's author, which was given for the platform's own deployment.
 - The platform's `api_anthropic_key_version` is now `"2"`. It is a version of the platform's secret: keep your own.
 
 ## 2026-12-17 — no bucket for the scans of consent forms ([#177](https://github.com/altnovatrail/infra/pull/177))
