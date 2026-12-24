@@ -35,6 +35,12 @@ api_catalog_modules = [
   "novatrail/olympiad-tasks-1", "novatrail/olympiad-tasks-2", "novatrail/olympiad-tasks-3",
   "novatrail/olympiad-tasks-4", "novatrail/olympiad-tasks-5", "novatrail/olympiad-tasks-6",
 ]
+# What a new profile starts with, connected as it is made: the introductory set and every grade.
+api_new_profile_modules = [
+  "novatrail/check-board",
+  "novatrail/olympiad-tasks-1", "novatrail/olympiad-tasks-2", "novatrail/olympiad-tasks-3",
+  "novatrail/olympiad-tasks-4", "novatrail/olympiad-tasks-5", "novatrail/olympiad-tasks-6",
+]
 api_anthropic_key_version = "2"
 
 # Handwriting read by one model, not by the pair of readers.

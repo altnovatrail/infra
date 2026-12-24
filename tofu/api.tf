@@ -3,7 +3,7 @@
 # Which image they run is the deployment's to say, and so is the one value a deployment changes
 # beside it: the version of the facts secret that the service and the jobs of the check mount. The
 # configuration sets the two only when it creates the service or a job, and owns everything around
-# them — the lowest admission rung, the mode of reading, the catalog's list of modules and the
+# them — the lowest admission rung, the mode of reading, the two lists of modules and the
 # version of the platform's key of Anthropic among it —, each a value of the deployment's file of
 # values.
 #
@@ -29,12 +29,16 @@ locals {
   # module's volume, where ignore_changes leaves it.
   container_name = "api"
 
-  # The lowest admission rung, which the list's admission.rung names too, the mode of reading and the
-  # catalog's list of modules, unset when it is empty: the service and the jobs of the check are told
-  # the same, so that api check checks what the revision will run with.
+  # The lowest admission rung, which the list's admission.rung names too, the mode of reading, the
+  # catalog's list of modules and the modules a new profile starts with, each list unset when it is
+  # empty: the service and the jobs of the check are told the same, so that api check checks what the
+  # revision will run with.
   admission_rung = var.api_admission_rung
   reading_mode   = var.api_reading_mode
-  catalog        = length(var.api_catalog_modules) > 0 ? { API_CATALOG_MODULES = join(",", var.api_catalog_modules) } : {}
+  catalog = merge(
+    length(var.api_catalog_modules) > 0 ? { API_CATALOG_MODULES = join(",", var.api_catalog_modules) } : {},
+    length(var.api_new_profile_modules) > 0 ? { API_NEW_PROFILE_MODULES = join(",", var.api_new_profile_modules) } : {},
+  )
 
   # Where the service reads the platform's key of Anthropic, a file of one exact version of its
   # secret, with the path in API_ANTHROPIC_KEY_FILE; none when no version is named.
@@ -159,7 +163,8 @@ resource "google_cloud_run_v2_service" "api" {
         value = local.app_origin
       }
 
-      # Which modules the catalog may give, when the deployment names them.
+      # Which modules the catalog may give and which a new profile starts with, when the deployment
+      # names them.
       dynamic "env" {
         for_each = local.catalog
 
@@ -328,8 +333,8 @@ resource "google_cloud_run_v2_job" "api" {
           value = var.project_id
         }
 
-        # A job of the check checks the facts, the rung, the mode of reading and the catalog's list
-        # the revision will run with: the same rung, mode and list, and the facts at the same path.
+        # A job of the check checks the facts, the rung, the mode of reading and the lists of modules
+        # the revision will run with: the same rung, mode and lists, and the facts at the same path.
         # It reads no key, as api check does not.
         dynamic "env" {
           for_each = each.value.deploy == "check" ? merge({

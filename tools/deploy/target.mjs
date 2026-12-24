@@ -69,7 +69,7 @@ const WORKFLOW = "deploy.yml";
 const CONFIG_JOB = "Configuration";
 const TFVARS = "tofu/production.auto.tfvars";
 // The values of the configuration api's revision runs with beside its image and its facts.
-const REVISION_VALUES = ["api_admission_rung", "api_reading_mode", "api_catalog_modules", "api_anthropic_key_version"];
+const REVISION_VALUES = ["api_admission_rung", "api_reading_mode", "api_catalog_modules", "api_new_profile_modules", "api_anthropic_key_version"];
 // The green runs looked through for the last that delivered: the newest of them that did.
 const LOOK = 20;
 
