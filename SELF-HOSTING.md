@@ -557,6 +557,8 @@ tasks --args=tasks,stop,-module=novatrail/olympiad-tasks-3,-task=<task>,-reason=
 
 The task is stopped in every version of the module, later ones too. `-version` only says in which versions it was wrong, so that the work on a version with the right key still counts. Leave it out to name every version that holds the task, or give it once for each: `-version=3.1.0,-version=3.2.0`.
 
+A line `api: nothing is changed: …` says that the module, the task or the version is not known: mend the line, for the same one run again will not help.
+
 **4. Stop it.** The same line with `-confirm` at the end:
 
 ```bash

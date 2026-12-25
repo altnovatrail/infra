@@ -189,7 +189,7 @@ variable "api_jobs" {
   # platform's learners are. A pass runs 9 minutes at most, sweep's -for, and reads what
   # serve opens: the pooler's strings, the service's own secrets. after is the pass the deployment
   # runs once the new revision takes all traffic: it closes "unchecked" what is open on packages the
-  # image no longer gives. It reads api's pooler's string alone, the service's own
+  # image no longer gives, and "task_stopped" what is open on the stopped tasks. It reads api's pooler's string alone, the service's own
   # secret, and the packages at the image's API_PACKAGES_DIR, and its pass runs 9 minutes at most,
   # as sweep's does. tasks is the operator's, run by hand: by itself it lists the adults' reports of
   # tasks and the tasks stopped, and with other arguments, given to one execution, it stops a task.
