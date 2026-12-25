@@ -173,6 +173,17 @@ Read 2026-11-16; none of the Google Cloud and Docker pages gives a date:
 - [Metrics and logs reference](https://neon.com/docs/reference/metrics-logs), `updatedOn: '2026-08-07T13:46:01.605Z'`, «Postgres logs»: "When log export is enabled, Postgres sends its standard server log output to the integration"; `log_connections` `on` — "`connection received`, `connection authenticated`, and `connection authorized` lines for each new connection"; `log_disconnections` `on` — "A line for each closed connection, including session duration";
 - [HIPAA Compliance](https://neon.com/docs/security/hipaa), `updatedOn: '2026-10-30T18:05:21.319Z'`: "a self-serve feature available to customers on the Scale plan"; its audit trail is "Neon Console and API audit logs" and "Postgres audit logs … Logged using the pgAudit extension"; "Self-serve access to HIPAA audit logs is currently not supported. Access to audit logs can be requested by raising a Support request".
 
+### 3.18. An alert on a log line, and a job's arguments for one execution
+
+Read 2026-12-25; the pages of Google Cloud, each "Last updated 2026-12-18 UTC" but where another date stands:
+- [Monitor your logs](https://docs.cloud.google.com/logging/docs/alerting/monitoring-logs): "If the query of your log-based alerting policy extracts labels, then each combination of extracted label values represents its own alert timeline"; "A maximum of 2 new alerts per minute per log-based alerting policy"; "The minimum interval between repeated notifications for an open alert is 5 minutes";
+- [Quotas and limits](https://docs.cloud.google.com/monitoring/quotas) of Cloud Monitoring, for a log-based alerting policy: "20 alerts per day", "20 notifications per day";
+- [Configure log-based alerting policies](https://docs.cloud.google.com/logging/docs/alerting/log-based-alerts): "Log-based alerting policies don't operate on excluded logs"; creating one takes `logging.notificationRules.create`, which [the role `roles/logging.configWriter`](https://docs.cloud.google.com/iam/docs/roles-permissions/logging) holds;
+- [REST Resource: projects.alertPolicies](https://docs.cloud.google.com/monitoring/api/ref_v3/rest/v3/projects.alertPolicies), 2026-09-04: "For log-based alert policies, the notification prompts is always [OPENED]";
+- [Observability pricing](https://cloud.google.com/products/observability/pricing), no date on the page: "Log-match conditions return no points". Whether such a condition counts as a metric reference of $0.35 a month, the page does not say;
+- [Execute jobs](https://docs.cloud.google.com/run/docs/execute/jobs): "You can override the arguments, environment variables, number of tasks, and task timeout configured for a job when you execute a job"; for that, "Cloud Run Developer (roles/run.developer) on the Cloud Run job";
+- [gcloud run jobs execute](https://docs.cloud.google.com/sdk/gcloud/reference/run/jobs/execute), 2026-11-17, `--args`: "Comma-separated arguments passed to the command run by the container image. If provided, an execution will be created with the input values. Otherwise, the existing arguments of the job are used." The CLI 592.0.0 itself reads an execution's log by the label `run.googleapis.com/execution_name`, `surface/run/jobs/executions/logs/read.py` of its archive.
+
 ## 4. The hosting of the build of `app` and sign-in
 
 ### 4.1. Firebase Hosting

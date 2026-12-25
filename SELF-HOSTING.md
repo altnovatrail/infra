@@ -1,8 +1,8 @@
 # Self-hosting NovaTrail
 
-This guide takes you from an empty Google Cloud account to your own copy of the NovaTrail platform, ready to deploy. It uses the same code the platform uses, with your own values. Why things are built the way they are is in [docs/architecture.md](docs/architecture.md) and [docs/decisions.md](docs/decisions.md). This guide links to them only for the reasons behind a step. To run the whole platform from source on one machine, with no copy at all, go to [Running the whole platform on one machine](#12-running-the-whole-platform-on-one-machine). An organizer who gives an upload link to the operator's bucket goes to [Upload links to the operator's bucket](#13-upload-links-to-the-operators-bucket).
+This guide takes you from an empty Google Cloud account to your own copy of the NovaTrail platform, ready to deploy. It uses the same code the platform uses, with your own values. Why things are built the way they are is in [docs/architecture.md](docs/architecture.md) and [docs/decisions.md](docs/decisions.md). This guide links to them only for the reasons behind a step. To run the whole platform from source on one machine, with no copy at all, go to [Running the whole platform on one machine](#12-running-the-whole-platform-on-one-machine). An organizer who gives an upload link to the operator's bucket goes to [Upload links to the operator's bucket](#13-upload-links-to-the-operators-bucket). When an adult reports a task, or you find one that is wrong, go to [A task that is wrong](#14-a-task-that-is-wrong).
 
-> **Status, 2026-11-17.** Everything up to and including [Deploying](#9-deploying) has run on the platform's own project (`novatrail`), whose first deployment went on 2026-11-12, and is held by tests on a copy's values, except the steps the guide marks as not run or not checked. The local run is checked against the author's first run from source, on 2026-11-12. The upload links are held by tests on a stand-in for `gcloud`, and ran on the platform's project from 2026-11-13 to 2026-11-15: a page of the tool took uploads and was refused after 12 hours, and `time`, `withdraw` and `untimed` did what that part of the guide says; on 2026-11-17 a page already signed was refused at once when its upload role was taken, and uploaded again when the role came back; no link has gone to an adult yet.
+> **Status, 2026-11-17.** Everything up to and including [Deploying](#9-deploying) has run on the platform's own project (`novatrail`), whose first deployment went on 2026-11-12, and is held by tests on a copy's values, except the steps the guide marks as not run or not checked. The local run is checked against the author's first run from source, on 2026-11-12. The upload links are held by tests on a stand-in for `gcloud`, and ran on the platform's project from 2026-11-13 to 2026-11-15: a page of the tool took uploads and was refused after 12 hours, and `time`, `withdraw` and `untimed` did what that part of the guide says; on 2026-11-17 a page already signed was refused at once when its upload role was taken, and uploaded again when the role came back; no link has gone to an adult yet. [A task that is wrong](#14-a-task-that-is-wrong) is written from the code and has not run on the project yet.
 
 ## 1. What a copy is
 
@@ -231,7 +231,7 @@ Run `just deploy-check` before you open the pull request. It downloads the relea
 After a merge, the workflow delivers only the parts of the list that changed: `api`'s image or release, the facts, `app`'s build. Whenever `api` or `app` changes, it first releases the widgets' bundles on your widgets' site: the bundles of the packages of the release of `modules` that your list's `api` pins, each checked by its digests from the signed index, so that no lesson of a new `api` or a new build waits on its bundle. Your legal texts go with the facts, and so do the rung, `api_reading_mode`, `api_catalog_modules`, `api_new_profile_modules` and `api_anthropic_key_version`: a change of `deploy/production/legal/` alone runs the check of the configuration and a new revision on the release that takes the traffic, with the texts laid over its image anew, and builds no release and runs no migration. `api` goes in steps, because its jobs and its service are made with their first image, and `app` goes after `api`'s service, which its `/deployment.json` names:
 
 1. With no `api_image` in your values, there are no jobs and no service. When a run's list names a release of `api` that the last run that delivered did not, the run builds `api`'s image alone from that release, pushes it into your registry, holds `app` back, and prints `IMAGE=<region>-docker.pkg.dev/<project_id>/images/api@sha256:…` in its job `api`. If your list keeps the release of the platform's list, your first merge built it already ([First apply](#6-first-apply)). To ask for that alone, or to print the reference of an image your registry holds already, run `Deploy` by hand with **image** chosen.
-2. Put that whole reference, not only the `sha256:…`, into `tofu/production.auto.tfvars` as `api_image`, and merge. The jobs are made. Before this merge, add the values of the four connection strings ([Your list](#8-your-list)), and a first version of the facts, `gcloud secrets versions add api-admission-facts --project=<project_id> --data-file=deploy/production/facts.json`: the jobs mount them, the job of the check the facts. The deployment adds the version it checks and deploys anyway.
+2. Put that whole reference, not only the `sha256:…`, into `tofu/production.auto.tfvars` as `api_image`, and merge. The jobs are made, `api-tasks` among them, which only you run ([A task that is wrong](#14-a-task-that-is-wrong)). Before this merge, add the values of the four connection strings ([Your list](#8-your-list)), and a first version of the facts, `gcloud secrets versions add api-admission-facts --project=<project_id> --data-file=deploy/production/facts.json`: the jobs mount them, the job of the check the facts. The deployment adds the version it checks and deploys anyway.
 3. Run `Deploy` by hand with **api** chosen. It adds a version of the facts, runs the check of the configuration on exactly that version, then the migrations. A job that fails stops the run there; its own log is in Cloud Run → Jobs → the job → its execution → Logs, and the run's log says only which job it was.
 4. Set `api_serving = true`, and merge. The values of the four connection strings must be there by now ([Your list](#8-your-list)): the service reads the pooler's at its start, and without them its first revision does not become ready. The service is made, and with it the schedule of `sweep`, every day at 09:00 UTC: before it, the databases are not migrated yet. Run **api** again to roll it out: a revision, all traffic to it, then the job `after`. If `after` fails, the new revision serves already, and that run ships no `app`. If you named an operator, they get a mail when a run of `sweep` fails, and when `sweep` has completed no run in 25 hours: Cloud Scheduler did not call it, or the schedule is paused. That second mail may come once before the first run at 09:00 UTC, while the job has no run yet. A job by the clock runs every day and takes 3000s at most: the configuration refuses another schedule or timeout in `api_jobs`, because the second alert looks 25 hours back.
 5. The run of the merge that sets `api_serving = true` ships `app` too: the build with your `/deployment.json` to `https://<project_id>.web.app`. Until then a run holds `app` back and says so, and a release of `app` started by hand refuses while the configuration has no service; it refuses too a `/deployment.json` whose `api` is not `api_origin` or whose `widgets` is not `widgets_url`.
@@ -497,3 +497,83 @@ A new session under the same form moves its date forward with the same command. 
 ```bash
 node tools/organizer/organizer.mjs untimed
 ```
+
+## 14. A task that is wrong
+
+An adult can report a task of a module from the task itself: a wrong key, unclear words, something not fit for the age. You review each report within 3 days, and you can stop a task for every learner in a few minutes, with no release.
+
+**You get a mail for a report**, if you named an operator. It names the module, its version, the task and the reason the adult chose from a list. It holds neither the adult's words nor who wrote them. The same report again within five minutes brings no second mail, and there are 20 such mails a day at most, so look at the list, not only at the mails.
+
+**Get ready.** In Cloud Shell, as the project's owner. The job `api-tasks` runs `api`'s command `tasks`, and the second function prints what its last execution wrote, under that execution's name:
+
+```bash
+P=<project_id> R=<region>     # the platform's: novatrail and us-east4
+tasks() { gcloud run jobs execute api-tasks --project="$P" --region="$R" --wait "$@"; }
+printed() {
+  local e
+  e="$(gcloud run jobs describe api-tasks --project="$P" --region="$R" --format='value(status.latestCreatedExecution.name)')"
+  echo "== $e"
+  gcloud logging read "resource.type=\"cloud_run_job\" AND labels.\"run.googleapis.com/execution_name\"=\"$e\" AND textPayload:*" --project="$P" --bucket="default-$R" --location="$R" --view=_AllLogs --order=asc --format='value(textPayload)'
+}
+```
+
+**1. See what is reported.** The list names each task that was reported: the module, the version, the reason, how many reports there are and how many of them wait, and the day to review them by. Then it names the tasks stopped already, and whether the index of the modules holds each stop. It names no person and quotes nobody.
+
+```bash
+tasks; printed
+```
+
+The log may come some seconds late. If `printed` shows a name and nothing under it, run `printed` again.
+
+**2. Read the adults' words.** They may tell of a person, so they never go through a job, whose output stays in the log. Use the binary of your list's release in your own terminal, as for the invite codes in [Deploying](#9-deploying):
+
+```bash
+(
+  set -euo pipefail
+  cd ~ && rm -f api
+  trap 'rm -f ~/api' EXIT
+  curl -fsSLo api https://github.com/altnovatrail/api/releases/download/<tag>/api_<tag>_linux_amd64
+  echo "<sha256 of the binary>  api" | sha256sum --check
+  chmod +x api
+  export API_DATABASE_URL="$(gcloud secrets versions access latest --secret=api-database-url --project=<project_id>)"
+  ./api reports list
+  # ./api reports review <id>     # once you have dealt with it, for each report: the list has its ID
+)
+```
+
+The list also says what cannot wait three days, such as a child in danger. Solve the task yourself before you decide.
+
+**3. Try the stop.** Without `-confirm` nothing changes: the command only counts what the stop would touch. Put no space after a comma.
+
+```bash
+tasks --args=tasks,stop,-module=novatrail/olympiad-tasks-3,-task=<task>,-reason=wrong_key; printed
+```
+
+| `-reason` | When | What the learners have done on it already |
+|---|---|---|
+| `wrong_key` | the task judges answers wrongly, whatever else is wrong with it | counts no more, neither for nor against them |
+| `answer_leak` | the answer can be seen before solving | stays as it is |
+| `unsuitable_content` | the content does not fit the learners | stays as it is |
+
+The task is stopped in every version of the module, later ones too. `-version` only says in which versions it was wrong, so that the work on a version with the right key still counts. Leave it out to name every version that holds the task, or give it once for each: `-version=3.1.0,-version=3.2.0`.
+
+**4. Stop it.** The same line with `-confirm` at the end:
+
+```bash
+tasks --args=tasks,stop,-module=novatrail/olympiad-tasks-3,-task=<task>,-reason=wrong_key,-confirm; printed
+```
+
+If this execution fails, look at its log in Cloud Run → Jobs → `api-tasks`, and run the same line again: once the stop is written it holds, and a second run finishes what is left.
+
+> **A stop cannot be taken back, and no command puts another task in its place.** If you stopped a right task by mistake, or once a wrong one is mended, the module's next version brings the task under a new ID.
+
+**What happens then:**
+
+- From the next request nobody is given the task, and it leaves the examples. A lesson that holds it skips it and goes on.
+- Work that is open on it closes with no verdict. The learner sees a calm card: the task was taken away and does not count.
+- The adult sees in "Tasks and mistakes" that the task does not count. Nobody gets a notice.
+- With `wrong_key`, what the learner model thinks of each learner is worked out again without the answers to it.
+
+**5. Make it last.** The stop lives in your database. The lasting record is a line of `withdrawn-tasks.yaml` in the repository `modules`, which `just withdraw-task <module> <task> <reason> [<version>…]` writes there, with the module by its folder, such as `olympiad-tasks-3`, and with the same reason and versions. It goes out in the next release of `modules`, and reaches every copy with the release of `api` that takes it. Until then `tasks` lists the stop as one the index does not hold yet. Do it soon, but the stop does not wait for it. If you run a copy, the modules are the platform's: open an issue in [`modules`](https://github.com/altnovatrail/modules/issues), with the task and what is wrong, and nothing about a learner.
+
+**How long the reports are kept.** A report of a task stays until you review it and for a year after, also when the task is stopped or has left its module: the report itself names the module, the version and the task. When the profile or the account is deleted, the report stays for that time without their IDs. The record of a stop is never deleted, and it holds nothing about a learner.

@@ -1,11 +1,12 @@
 # The alerts on Cloud Run's built-in metrics, which Cloud Monitoring keeps by itself and at no
-# charge. The alerts themselves are charged by each metric a condition names and the points
-# its query returns, so each condition names one.
+# charge, and one on a line of api's own log. The alerts themselves are charged by each metric a
+# condition names and the points its query returns, so each condition names one at most.
 #
 # The spend alert hears of a burst only once Billing has counted it, hours later; these read the
 # platform's own count of api's requests and mail the operator while it lasts and again once it is
-# over; the two on the jobs by the clock mail once, at a failed run and at a day with no run. They
-# point at the metrics and at api's own log, never at request logs: the platform keeps none.
+# over; the two on the jobs by the clock mail once, at a failed run and at a day with no run, and the
+# one on an adult's report of a task mails at the report. They point at the metrics and at api's own
+# log, never at request logs: the platform keeps none.
 #
 # The operator's address is a person's, so it is no part of the public description of the
 # deployment: it arrives as TF_VAR_operator_email, and every plan prints it as a sensitive value. A
@@ -249,6 +250,71 @@ resource "google_monitoring_alert_policy" "api_jobs_missed" {
       - The job's executions in Cloud Run show whether one started and how long it ran.
 
       The next pass picks up what a missed one left, but until a pass runs, deletions and the terms of retention stand.
+    EOT
+  }
+
+  depends_on = [google_project_service.enabled]
+}
+
+# An adult's report of a module's task, which the operator reviews within days: api writes one line,
+# task_reported, for each report it saves, and nothing else tells anybody that one came. The line
+# holds the module, its version, the task and a reason of a closed list, and neither the adult's
+# words nor an ID of a person, so the mail may name all four; the words are read by api's own
+# command, in the operator's terminal.
+#
+# The line itself is matched, with no metric in between: a metric counted from the log would mail that
+# there were reports and not of what. The four labels also part the incidents: while one is open, a
+# report of another task opens its own and mails at once, and the same report again mails once in five
+# minutes, the least Cloud Monitoring takes. It mails 20 times a day at most, so the mail sends the
+# operator to the list of all the reports.
+resource "google_monitoring_alert_policy" "api_task_reported" {
+  count = local.operator_named ? 1 : 0
+
+  display_name = "${var.api_service_name} report of a task"
+  combiner     = "OR"
+  severity     = "WARNING"
+
+  conditions {
+    display_name = "An adult reported a task of a module"
+
+    condition_matched_log {
+      filter = join(" AND ", [
+        "resource.type=\"cloud_run_revision\"",
+        "resource.labels.service_name=\"${var.api_service_name}\"",
+        "jsonPayload.message=\"task_reported\"",
+      ])
+
+      label_extractors = {
+        for field in ["module", "module_version", "task", "reason"] : field => "EXTRACT(jsonPayload.${field})"
+      }
+    }
+  }
+
+  # Cloud Monitoring takes no other prompt than the opening for a policy that matches a log.
+  alert_strategy {
+    auto_close           = "1800s"
+    notification_prompts = ["OPENED"]
+
+    notification_rate_limit {
+      period = "300s"
+    }
+  }
+
+  notification_channels = [google_monitoring_notification_channel.operator[0].name]
+
+  documentation {
+    subject   = "${var.api_service_name}: a report of the task $${log.extracted_label.task}"
+    mime_type = "text/markdown"
+    content   = <<-EOT
+      An adult reported a task of a module. Review it within 3 days.
+
+      - Module: `$${log.extracted_label.module}`, version `$${log.extracted_label.module_version}`
+      - Task: `$${log.extracted_label.task}`
+      - Reason: `$${log.extracted_label.reason}`
+
+      This mail holds neither the adult's words nor who wrote them. `api reports list`, in your own Cloud Shell, shows the words, and the job `${var.api_service_name}-tasks` lists every report that waits and stops a task that is wrong. The steps, with the exact commands, are in SELF-HOSTING.md of infra, "A task that is wrong".
+
+      There are 20 such mails a day at most, so the list may hold more reports than you got mails.
     EOT
   }
 
