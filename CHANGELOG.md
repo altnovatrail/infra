@@ -9,7 +9,7 @@ For the owner of a self-hosted copy ([SELF-HOSTING.md](SELF-HOSTING.md)): what t
 3. A step that says **run `just bootstrap` first** needs it before you merge, with the same addresses as before ([Bootstrap](SELF-HOSTING.md#4-bootstrap)).
 4. Several steps may go in one merge, but `api` only goes up: the deployment refuses a release lower than the one that serves.
 
-## Next
+## 2026-12-25 — a report of a task mails you, and a wrong task is stopped at once ([#186](https://github.com/altnovatrail/infra/pull/186))
 
 - **An adult's report of a task mails the operator**, if you named one, and a new job, `api-tasks`, lists the reports and stops a wrong task at once, with no release. The job is yours to run, by hand: [A task that is wrong](SELF-HOSTING.md#14-a-task-that-is-wrong).
 - **Take this step together with the `api` its `deploy/production.json` names**: an older `api` has no command `tasks`, and the job would fail. Nothing runs it by itself.
