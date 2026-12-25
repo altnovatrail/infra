@@ -517,7 +517,7 @@ printed() {
 }
 ```
 
-**1. See what is reported.** The list names each task that was reported: the module, the version, the reason, how many reports there are and how many of them wait, and the day to review them by. Then it names the tasks stopped already, and whether the index of the modules holds each stop. It names no person and quotes nobody.
+**1. See what is reported.** The list names each task that was reported: the module, the version, the reason, how many reports there are and how many of them wait, and the day to review them by. Then it names the tasks stopped already, and whether the index of the modules holds each stop. Last, it names the tasks that the index withdraws and you did not stop: they are given to nobody either. It names no person and quotes nobody.
 
 ```bash
 tasks; printed
