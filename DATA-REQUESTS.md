@@ -35,6 +35,7 @@ Letters are kept a year after the last one in the conversation, as the policy sa
 **This is not such a request:**
 
 - a letter from the police, a court or an authority. Give nobody's data in answer to it. Keep it, write down when it came and who sent it, and find out which law it rests on before you answer;
+- a letter that says a task of a module is wrong: its key, its words or what it shows. It is a report of a task, whoever writes it. Check the task, and stop it by [SELF-HOSTING.md](SELF-HOSTING.md#14-a-task-that-is-wrong) if they are right. If they also ask to change what the task did to the learner's progress, that part is a request;
 - a report that a child is in danger. The privacy policy says what the operator does, "When the law requires it", and it does not wait for these deadlines.
 
 ## 3. Who is asking
@@ -64,7 +65,7 @@ The app does most of this in one step, in the section for adults, and it is the 
 |---|---|
 | **what you hold**, or to see it | tell them where: the section for adults shows the progress, the map and the portrait's letter, and the export holds the rest. Name the kinds of data by the policy's "What we collect and why". A parent may always ask for this about their child, and may look at it (sources 9.5) |
 | **a copy** | the export in the app: a ZIP of open formats, one profile or the whole account. Never send data by email yourself |
-| **to correct** something | the pseudonym, the grade, the age and the country are in the profile's settings, or are given again there. What the learner model thinks of a skill changes with new tasks, and an adult can correct the level of a module. A record of an attempt is what happened: it is not rewritten, and if they insist, refuse with letter D |
+| **to correct** something | the pseudonym, the grade, the age and the country are in the profile's settings, or are given again there. What the learner model thinks of a skill changes with new tasks, and an adult can correct the level of a module. A record of an attempt is what happened: it is not rewritten, and if they insist, refuse with letter D. But if the task was wrong, they are right: stop it for its wrong key by [SELF-HOSTING.md](SELF-HOSTING.md#14-a-task-that-is-wrong). The record stays, marked as not counting, and what the learner model thinks is worked out again without it, for every learner |
 | **to delete** a profile or the account | "Delete" in the app, after signing in again. If they cannot sign in, [do it yourself](#5-deleting-an-account-yourself) |
 | **to stop the use** of the data, but keep them | "Deactivate" in the app: nobody learns in it, and nothing goes to an AI provider. After 12 months it is deleted, unless they return it |
 | to take back a **parent's consent**, or that you collect no more from the child | "Withdraw the consent" in the app: the child's profile is deleted. A child cannot learn here without it, and you may say so |
@@ -75,7 +76,7 @@ The app does most of this in one step, in the section for adults, and it is the 
 | to delete the **letters** they wrote | delete the conversation from the mailbox and its Trash once the request is answered. The log stays: it does not name them |
 | to erase **samples** | the withdrawal in [SELF-HOSTING.md](SELF-HOSTING.md#13-upload-links-to-the-operators-bucket), and the reports that name the samples. A sample already published in a module leaves its next version; the versions published before stay, as the volunteer's notice says |
 
-Say honestly what stays after a deletion: the record of a child's consent without anything that names the child, for 5 years; a report of a problem without the account's ID, for a year after its review; the copies for recovery, for a day; and at Google's sign-in service the email address, the name and the picture, in its live and backup systems, for up to 180 days. The policy's "How long we keep it" has the list.
+Say honestly what stays after a deletion: the record of a child's consent without anything that names the child, for 5 years; a report of a problem without the IDs of the account and the profile, for a year after its review, a report of a task that has since been stopped or removed too; the copies for recovery, for a day; and at Google's sign-in service the email address, the name and the picture, in its live and backup systems, for up to 180 days. The policy's "How long we keep it" has the list.
 
 **Never send a history of writing in a letter**, even to its author. Connecticut's law forbids to disclose biometric data in such an answer and asks to say, precisely, that they are collected (sources 9.5). The measurement's notice treats the history of writing as such data. So write: "We hold the history of how your samples were written: the points of the strokes with their time and pressure."
 

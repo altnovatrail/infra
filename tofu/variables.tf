@@ -171,7 +171,7 @@ variable "api_image" {
 }
 
 variable "api_jobs" {
-  description = "api's jobs, by name: the arguments of the command each runs, the secrets it reads as files, by the variable api reads each from and the secret's id, how long it may take, for a job that runs by the clock its schedule in cron's form, UTC, every day and no longer than 3000s a run, and for a job the deployment runs its part in it: check, before the migrations; migrate; or after, once the new revision takes all traffic. Only commands api's release has go here."
+  description = "api's jobs, by name: the arguments of the command each runs, the secrets it reads as files, by the variable api reads each from and the secret's id, how long it may take, for a job that runs by the clock its schedule in cron's form, UTC, every day and no longer than 3000s a run, and for a job the deployment runs its part in it: check, before the migrations; migrate; or after, once the new revision takes all traffic. A job with neither a schedule nor a part is run by the operator's hand alone. Only commands api's release has go here."
   type = map(object({
     args     = list(string)
     secrets  = optional(map(string), {})
@@ -189,9 +189,12 @@ variable "api_jobs" {
   # platform's learners are. A pass runs 9 minutes at most, sweep's -for, and reads what
   # serve opens: the pooler's strings, the service's own secrets. after is the pass the deployment
   # runs once the new revision takes all traffic: it closes "unchecked" what is open on packages the
-  # image no longer gives. It reads api's pooler's string alone, the service's own
+  # image no longer gives, and "task_stopped" what is open on the stopped tasks. It reads api's pooler's string alone, the service's own
   # secret, and the packages at the image's API_PACKAGES_DIR, and its pass runs 9 minutes at most,
-  # as sweep's does.
+  # as sweep's does. tasks is the operator's, run by hand: by itself it lists the adults' reports of
+  # tasks and the tasks stopped, and with other arguments, given to one execution, it stops a task.
+  # It lists by default, so that an execution with no arguments of its own changes nothing. A stop
+  # closes what is open on the task, as after does, so it has after's secret, packages and time.
   default = {
     check = {
       args   = ["check"]
@@ -222,6 +225,13 @@ variable "api_jobs" {
         API_OPENFGA_DATABASE_URL = "api-openfga-database-url"
       }
     }
+    tasks = {
+      args    = ["tasks", "list"]
+      timeout = "900s"
+      secrets = {
+        API_DATABASE_URL = "api-database-url"
+      }
+    }
   }
 
   validation {
@@ -239,8 +249,8 @@ variable "api_jobs" {
     error_message = "A job names its command, and its timeout is a whole number of seconds up to 604800s, Cloud Run's 168 hours, such as 600s."
   }
 
-  # The deployment runs a job of check, migrate and after in its turn; the clock runs the others. A
-  # job of the deployment that ran by the clock as well would run outside the deployment's order.
+  # The deployment runs a job of check, migrate and after in its turn; the clock or the operator runs
+  # the others. A job of the deployment that ran by the clock as well would run outside its order.
   validation {
     condition     = alltrue([for job in values(var.api_jobs) : job.deploy == null || (contains(["check", "migrate", "after"], coalesce(job.deploy, "-")) && job.schedule == null)])
     error_message = "A job's part in the deployment is check, migrate or after, and a job the deployment runs has no schedule."

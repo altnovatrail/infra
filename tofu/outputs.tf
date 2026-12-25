@@ -95,7 +95,7 @@ output "api_service_name" {
 }
 
 output "api_jobs" {
-  description = "api's jobs that are made, by their name in the list: the Cloud Run job, and its part in the deployment — check, migrate, after, or null for a job of the clock."
+  description = "api's jobs that are made, by their name in the list: the Cloud Run job, and its part in the deployment — check, migrate, after, or null for a job the clock or the operator runs."
   value       = { for name, job in google_cloud_run_v2_job.api : name => { job = job.name, deploy = var.api_jobs[name].deploy } }
 }
 

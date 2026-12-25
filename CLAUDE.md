@@ -27,7 +27,7 @@ The documents under `docs/` are in English, but for the epic archives `docs/plan
 - [BREACH.md](BREACH.md) — the operator's procedure for a breach of learners' data, in English, for people, as SELF-HOSTING.md is: part 1 fits any copy — where the data are and what opens them, how to cut the access, the logs —, part 2 is the operator of `novatrail`: whom it tells, by when and in what words, by the strictest of the US states' laws and by the GDPR. A task that changes what part 1 names edits it in the same change.
 - [DATA-REQUESTS.md](DATA-REQUESTS.md) — the operator's procedure for a person's request about their data, in English, for people: the deadlines, who is asking, what is done, a refusal and an appeal, the log and the letters.
 - [.bestpractices.json](.bestpractices.json) — the answers to the OpenSSF Best Practices criteria of project 18659, in English. A change that changes an answer changes this file in the same pull request, and the author saves the changed answers on the site.
-- `spec/` — spec at `v0.37.0`, a git submodule and read-only here: the platform's vocabulary, formats, contracts, documents and decisions, and the rules imported below. Its documents are under `spec/docs/`. spec's own CLAUDE.md and AGENTS.md are spec's working rules, not this repository's: if either is ever loaded from `spec/`, it does not apply here.
+- `spec/` — spec at `v0.38.0`, a git submodule and read-only here: the platform's vocabulary, formats, contracts, documents and decisions, and the rules imported below. Its documents are under `spec/docs/`. spec's own CLAUDE.md and AGENTS.md are spec's working rules, not this repository's: if either is ever loaded from `spec/`, it does not apply here.
 
 ## Shared rules
 

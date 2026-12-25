@@ -1,4 +1,5 @@
-# The spend alert and the alerts on Cloud Run's built-in metrics, checked against mock providers:
+# The spend alert, the alerts on Cloud Run's built-in metrics and the one on a line of api's log,
+# checked against mock providers:
 # no credential, no call to Google. The values are synthetic, and the operator's address
 # is example.com's.
 
@@ -53,7 +54,7 @@ run "no_operator_makes_no_alert" {
   command = plan
 
   assert {
-    condition     = length(google_monitoring_notification_channel.operator) == 0 && length(google_monitoring_alert_policy.api) == 0 && length(google_monitoring_alert_policy.api_jobs) == 0 && length(google_monitoring_alert_policy.api_jobs_missed) == 0
+    condition     = length(google_monitoring_notification_channel.operator) == 0 && length(google_monitoring_alert_policy.api) == 0 && length(google_monitoring_alert_policy.api_task_reported) == 0 && length(google_monitoring_alert_policy.api_jobs) == 0 && length(google_monitoring_alert_policy.api_jobs_missed) == 0
     error_message = "With no operator's address, neither the alerts nor their channel are made."
   }
 
@@ -116,7 +117,7 @@ run "an_operator_gets_the_load_and_the_error_alerts" {
     condition = alltrue([for p in google_monitoring_alert_policy.api :
       !strcontains(p.conditions[0].condition_threshold[0].filter, "logging.googleapis.com") && length(p.conditions[0].condition_matched_log) == 0
     ])
-    error_message = "No alert reads a log: the platform keeps no request logs, and log-based metrics would count excluded entries too."
+    error_message = "Neither alert on the requests reads a log: the platform keeps no request logs, and log-based metrics would count excluded entries too."
   }
 
   assert {
@@ -225,6 +226,52 @@ run "an_operator_hears_of_a_job_by_the_clock_that_did_not_run" {
   assert {
     condition     = google_monitoring_alert_policy.api_jobs_missed[0].alert_strategy[0].notification_prompts == tolist(["OPENED"]) && google_monitoring_alert_policy.api_jobs_missed[0].alert_strategy[0].auto_close == "1800s"
     error_message = "It mails when it opens alone: a close with no data would read as a run."
+  }
+}
+
+# With an operator: a mail at an adult's report of a task, by the line api writes for it, with what
+# the line names and nothing of a person. It waits for no service: its log is empty before one.
+run "an_operator_hears_of_a_report_of_a_task" {
+  command = plan
+
+  variables {
+    operator_email = "operator@example.com"
+  }
+
+  assert {
+    condition     = length(google_monitoring_alert_policy.api_task_reported) == 1 && google_monitoring_alert_policy.api_task_reported[0].notification_channels == tolist([google_monitoring_notification_channel.operator[0].name])
+    error_message = "The alert on a report of a task is made, and mails the operator by the channel the other alerts use."
+  }
+
+  assert {
+    condition = (
+      google_monitoring_alert_policy.api_task_reported[0].conditions[0].condition_matched_log[0].filter ==
+      "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.message=\"task_reported\""
+    )
+    error_message = "It matches the line task_reported of the service api, word for word as api writes it."
+  }
+
+  assert {
+    condition = google_monitoring_alert_policy.api_task_reported[0].conditions[0].condition_matched_log[0].label_extractors == tomap({
+      module         = "EXTRACT(jsonPayload.module)"
+      module_version = "EXTRACT(jsonPayload.module_version)"
+      task           = "EXTRACT(jsonPayload.task)"
+      reason         = "EXTRACT(jsonPayload.reason)"
+    })
+    error_message = "It takes the module, its version, the task and the reason out of the line, and nothing else."
+  }
+
+  assert {
+    condition = toset(flatten(regexall("\\$\\{([^}]*)\\}", join(" ", [
+      google_monitoring_alert_policy.api_task_reported[0].documentation[0].subject,
+      google_monitoring_alert_policy.api_task_reported[0].documentation[0].content,
+    ])))) == toset([for field in ["module", "module_version", "task", "reason"] : "log.extracted_label.${field}"])
+    error_message = "The mail names what the line names, by labels the condition extracts, and holds no other variable."
+  }
+
+  assert {
+    condition     = google_monitoring_alert_policy.api_task_reported[0].alert_strategy[0].notification_rate_limit[0].period == "300s" && google_monitoring_alert_policy.api_task_reported[0].alert_strategy[0].notification_prompts == tolist(["OPENED"]) && google_monitoring_alert_policy.api_task_reported[0].alert_strategy[0].auto_close == "1800s"
+    error_message = "The same report again mails once in five minutes, and only an opening mails: Cloud Monitoring takes nothing less and nothing else for a log."
   }
 }
 

@@ -79,12 +79,12 @@ run "the_first_image_makes_the_jobs_and_not_the_service" {
   }
 
   assert {
-    condition     = toset(keys(google_cloud_run_v2_job.api)) == toset(["after", "check", "migrate", "sweep"]) && length(google_cloud_run_v2_service.api) == 0
+    condition     = toset(keys(google_cloud_run_v2_job.api)) == toset(["after", "check", "migrate", "sweep", "tasks"]) && length(google_cloud_run_v2_service.api) == 0
     error_message = "With api_image and no api_serving, the jobs are made and the service is not."
   }
 
   assert {
-    condition     = length(google_cloud_run_v2_service_iam_member.public) == 0 && length(google_cloud_run_v2_service_iam_member.deployer) == 0 && toset(keys(google_cloud_run_v2_job_iam_member.deployer)) == toset(["after", "check", "migrate", "sweep"])
+    condition     = length(google_cloud_run_v2_service_iam_member.public) == 0 && length(google_cloud_run_v2_service_iam_member.deployer) == 0 && toset(keys(google_cloud_run_v2_job_iam_member.deployer)) == toset(["after", "check", "migrate", "sweep", "tasks"])
     error_message = "With no service, nobody may call it, and the deployment's role is on the jobs alone."
   }
 }
@@ -223,8 +223,8 @@ run "migrate_reads_its_secrets_as_files" {
   }
 
   assert {
-    condition     = toset(keys(google_cloud_run_v2_job.api)) == toset(["after", "check", "migrate", "sweep"]) && google_cloud_run_v2_job.api["migrate"].name == "api-migrate"
-    error_message = "The jobs are api-after, api-check, api-migrate and api-sweep, the four api's binary has."
+    condition     = toset(keys(google_cloud_run_v2_job.api)) == toset(["after", "check", "migrate", "sweep", "tasks"]) && google_cloud_run_v2_job.api["migrate"].name == "api-migrate"
+    error_message = "The jobs are api-after, api-check, api-migrate, api-sweep and api-tasks, the five api's binary has."
   }
 
   assert {
@@ -371,6 +371,47 @@ run "after_runs_once_the_revision_takes_all_traffic" {
   }
 }
 
+# tasks is run by the operator's hand alone: neither the deployment nor the clock starts it, and an
+# execution with no arguments of its own only lists.
+run "tasks_waits_for_the_operator_and_lists_by_default" {
+  command = plan
+
+  variables {
+    api_image   = "us-east4-docker.pkg.dev/novatrail-test-0/images/api@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+    api_serving = true
+  }
+
+  assert {
+    condition     = google_cloud_run_v2_job.api["tasks"].name == "api-tasks" && google_cloud_run_v2_job.api["tasks"].template[0].template[0].containers[0].args == tolist(["tasks", "list"]) && google_cloud_run_v2_job.api["tasks"].template[0].template[0].timeout == "900s"
+    error_message = "api-tasks runs `api tasks list`, which changes nothing, with after's time for a stop."
+  }
+
+  assert {
+    condition     = output.api_jobs["tasks"].deploy == null && toset(keys(google_cloud_scheduler_job.api)) == toset(["sweep"]) && toset(keys(google_cloud_run_v2_job_iam_member.scheduler)) == toset(["sweep"])
+    error_message = "Neither the deployment nor the clock runs api-tasks, and the clock's identity may not."
+  }
+
+  assert {
+    condition = {
+      for e in google_cloud_run_v2_job.api["tasks"].template[0].template[0].containers[0].env : e.name => e.value
+      } == {
+      API_DATABASE_URL_FILE   = "/secrets/api-database-url/value"
+      API_FIREBASE_PROJECT_ID = "novatrail-test-0"
+    }
+    error_message = "tasks reads api's pooler's string alone, as a file, as after does."
+  }
+
+  assert {
+    condition     = [for v in google_cloud_run_v2_job.api["tasks"].template[0].template[0].volumes : v.secret[0].secret] == ["api-database-url"] && google_cloud_run_v2_job.api["tasks"].template[0].template[0].service_account == google_service_account.api.email && google_cloud_run_v2_job.api["tasks"].template[0].template[0].max_retries == 0
+    error_message = "tasks mounts the service's own secret, runs as api, and the platform does not run a stop again by itself."
+  }
+
+  assert {
+    condition     = toset(keys(google_secret_manager_secret.api_job)) == toset(["api-migrate-database-url", "api-migrate-openfga-database-url"])
+    error_message = "tasks brings no secret of its own."
+  }
+}
+
 # A job that names a secret of the service reads that secret: the configuration makes no second
 # one of the same id, and still makes the job's own.
 run "a_job_naming_a_service_secret_reads_the_services_own" {
@@ -483,7 +524,7 @@ run "the_rung_the_catalog_and_the_key_reach_the_service_and_the_check" {
   }
 
   assert {
-    condition = alltrue([for name in ["migrate", "after", "sweep"] :
+    condition = alltrue([for name in ["migrate", "after", "sweep", "tasks"] :
       length([for e in google_cloud_run_v2_job.api[name].template[0].template[0].containers[0].env : e if contains(["API_ADMISSION_RUNG", "API_CATALOG_MODULES", "API_NEW_PROFILE_MODULES", "API_ANTHROPIC_KEY_FILE"], e.name)]) == 0
     ])
     error_message = "The jobs of the other parts are told neither the rung, nor the list, nor the key."
@@ -545,7 +586,7 @@ run "the_mode_single_reaches_the_service_and_the_check" {
   }
 
   assert {
-    condition = alltrue([for name in ["migrate", "after", "sweep"] :
+    condition = alltrue([for name in ["migrate", "after", "sweep", "tasks"] :
       !contains([for e in google_cloud_run_v2_job.api[name].template[0].template[0].containers[0].env : e.name], "API_READING_MODE")
     ])
     error_message = "The jobs of the other parts read no handwriting and are not told the mode."
@@ -667,7 +708,7 @@ run "the_deployment_holds_what_its_steps_need_and_no_more" {
 
   # What the role holds is bootstrap.sh's, and its test holds it to the steps' rights.
   assert {
-    condition     = google_cloud_run_v2_service_iam_member.deployer[0].role == "projects/novatrail-test-0/roles/apiDeployer" && toset([for m in values(google_cloud_run_v2_job_iam_member.deployer) : m.role]) == toset(["projects/novatrail-test-0/roles/apiDeployer"]) && toset(keys(google_cloud_run_v2_job_iam_member.deployer)) == toset(["after", "check", "migrate", "sweep"])
+    condition     = google_cloud_run_v2_service_iam_member.deployer[0].role == "projects/novatrail-test-0/roles/apiDeployer" && toset([for m in values(google_cloud_run_v2_job_iam_member.deployer) : m.role]) == toset(["projects/novatrail-test-0/roles/apiDeployer"]) && toset(keys(google_cloud_run_v2_job_iam_member.deployer)) == toset(["after", "check", "migrate", "sweep", "tasks"])
     error_message = "The deployment's role, apiDeployer, which bootstrap.sh makes, is granted on the service and on each job, not on the project."
   }
 
@@ -906,8 +947,8 @@ run "the_default_jobs_take_their_parts_in_the_deployment" {
   }
 
   assert {
-    condition     = toset(keys(output.api_jobs)) == toset(["check", "migrate", "after", "sweep"]) && alltrue([for name in ["check", "migrate", "after"] : output.api_jobs[name].job == "api-${name}" && output.api_jobs[name].deploy == name]) && output.api_jobs["sweep"].job == "api-sweep" && output.api_jobs["sweep"].deploy == null
-    error_message = "The default list's check, migrate and after are the deployment's, and sweep goes by the clock."
+    condition     = toset(keys(output.api_jobs)) == toset(["check", "migrate", "after", "sweep", "tasks"]) && alltrue([for name in ["check", "migrate", "after"] : output.api_jobs[name].job == "api-${name}" && output.api_jobs[name].deploy == name]) && output.api_jobs["sweep"].job == "api-sweep" && output.api_jobs["sweep"].deploy == null && output.api_jobs["tasks"].job == "api-tasks" && output.api_jobs["tasks"].deploy == null
+    error_message = "The default list's check, migrate and after are the deployment's, sweep goes by the clock, and tasks by the operator's hand."
   }
 }
 
