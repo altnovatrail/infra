@@ -1,13 +1,13 @@
 {
   "format": 1,
   "api": {
-    "release": "v0.1.110",
+    "release": "v0.1.111",
     "binary": {
-      "name": "api_v0.1.110_linux_amd64",
-      "sha256": "c98c73761f1d325710b92fff4102c2d711c55e273b03451b93d6cbc5d889b3b2"
+      "name": "api_v0.1.111_linux_amd64",
+      "sha256": "54c420a12b2682d1d70f0a25f955473bcda35044c820bc5315c8b67715af0f45"
     },
     "dockerfile": {
-      "sha256": "91d805be84ef7e4d2a0dd7580e78f4d981fd6ec07ea81045b6825fa2d8d41292"
+      "sha256": "4aad972dc02e9fa84f5e596488e0a9cc158029cfe221eaab8eac9494d1675eb1"
     }
   },
   "app": {
