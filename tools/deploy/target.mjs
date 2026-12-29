@@ -21,8 +21,8 @@
 // which delivers app. The part facts is facts.json and, for a self-hosted copy, its folder of
 // legal texts, deploy/production/legal/: either changed goes by api.sh's path of the facts. So
 // does what else api's revision runs with but its image: the list's rung, and the values of
-// tofu/production.auto.tfvars that tell it the rung, the mode of reading, the catalog's list and the
-// key's version. The apply makes a revision of them that takes no traffic, and only a new revision
+// tofu/production.auto.tfvars that tell it the rung, the mode of reading, the catalog's list, the
+// key's version and the origins of the native shells. The apply makes a revision of them that takes no traffic, and only a new revision
 // brings them to it. The part widgets is the bundles of the release of modules that api's release
 // pins, on the widgets' site: it goes whenever api or app does — a new api may pin new packages, and
 // a new app's deployment.json names the site it frames them from —, before api's revision, with or
@@ -69,7 +69,7 @@ const WORKFLOW = "deploy.yml";
 const CONFIG_JOB = "Configuration";
 const TFVARS = "tofu/production.auto.tfvars";
 // The values of the configuration api's revision runs with beside its image and its facts.
-const REVISION_VALUES = ["api_admission_rung", "api_reading_mode", "api_catalog_modules", "api_new_profile_modules", "api_anthropic_key_version"];
+const REVISION_VALUES = ["api_admission_rung", "api_reading_mode", "api_catalog_modules", "api_new_profile_modules", "api_anthropic_key_version", "api_shell_origins"];
 // The green runs looked through for the last that delivered: the newest of them that did.
 const LOOK = 20;
 

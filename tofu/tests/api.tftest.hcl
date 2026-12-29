@@ -183,6 +183,11 @@ run "the_service_is_made_with_the_first_image" {
   }
 
   assert {
+    condition     = !contains([for e in google_cloud_run_v2_service.api[0].template[0].containers[0].env : e.name], "API_SHELL_ORIGINS")
+    error_message = "A deployment with no app for a device tells api of no shell."
+  }
+
+  assert {
     condition = {
       for e in google_cloud_run_v2_service.api[0].template[0].containers[0].env : e.name => "${e.value_source[0].secret_key_ref[0].secret}:${e.value_source[0].secret_key_ref[0].version}" if length(e.value_source) > 0
       } == {
@@ -591,6 +596,63 @@ run "the_mode_single_reaches_the_service_and_the_check" {
     ])
     error_message = "The jobs of the other parts read no handwriting and are not told the mode."
   }
+}
+
+# The app for iOS: api is told the shell's origin beside the site's, which stays as it is, and no job
+# is told either.
+run "the_shells_origin_reaches_the_service_beside_the_sites" {
+  command = plan
+
+  variables {
+    api_image         = "us-east4-docker.pkg.dev/novatrail-test-0/images/api@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+    api_serving       = true
+    api_shell_origins = ["capacitor://localhost"]
+  }
+
+  assert {
+    condition = (
+      one([for e in google_cloud_run_v2_service.api[0].template[0].containers[0].env : e.value if e.name == "API_SHELL_ORIGINS"]) == "capacitor://localhost" &&
+      one([for e in google_cloud_run_v2_service.api[0].template[0].containers[0].env : e.value if e.name == "API_APP_ORIGIN"]) == "https://novatrail-test-0.web.app"
+    )
+    error_message = "The service is told the shell's origin and the site's, each in its variable."
+  }
+
+  assert {
+    condition = alltrue([for job in google_cloud_run_v2_job.api :
+      length([for e in job.template[0].template[0].containers[0].env : e if contains(["API_SHELL_ORIGINS", "API_APP_ORIGIN"], e.name)]) == 0
+    ])
+    error_message = "No job answers a browser, and none is told an origin."
+  }
+}
+
+run "a_shell_by_a_wildcard_is_refused" {
+  command = plan
+
+  variables {
+    api_shell_origins = ["capacitor://*"]
+  }
+
+  expect_failures = [var.api_shell_origins]
+}
+
+run "a_site_among_the_shells_is_refused" {
+  command = plan
+
+  variables {
+    api_shell_origins = ["capacitor://localhost", "https://app.example"]
+  }
+
+  expect_failures = [var.api_shell_origins]
+}
+
+run "a_shell_with_a_path_or_named_twice_is_refused" {
+  command = plan
+
+  variables {
+    api_shell_origins = ["capacitor://localhost", "capacitor://localhost", "capacitor://localhost/"]
+  }
+
+  expect_failures = [var.api_shell_origins]
 }
 
 run "a_mode_of_reading_api_does_not_code_is_refused" {

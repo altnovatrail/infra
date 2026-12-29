@@ -132,6 +132,7 @@ test("against the last run that delivered, each part changes alone, and the rest
     ["the catalog's list", { "tofu/production.auto.tfvars": `${tfvars}api_catalog_modules = ["novatrail/check-board"]\n` }, { api: false, facts: true, app: false, widgets: false }],
     ["the modules of a new profile", { "tofu/production.auto.tfvars": `${tfvars}api_new_profile_modules = ["novatrail/check-board"]\n` }, { api: false, facts: true, app: false, widgets: false }],
     ["the key's version", { "tofu/production.auto.tfvars": `${tfvars}api_anthropic_key_version = "2"\n` }, { api: false, facts: true, app: false, widgets: false }],
+    ["the origins of the native shells", { "tofu/production.auto.tfvars": `${tfvars}api_shell_origins = ["capacitor://localhost"]\n` }, { api: false, facts: true, app: false, widgets: false }],
     ["the mode of reading", { "tofu/production.auto.tfvars": `${tfvars}api_reading_mode = "single"\n` }, { api: false, facts: true, app: false, widgets: false }],
     ["another value of the configuration", { "tofu/production.auto.tfvars": `${tfvars}budget_amount = "6"\n` }, { api: false, facts: false, app: false, widgets: false }],
     ["a module put in a list over lines", { "tofu/production.auto.tfvars": `${tfvars}api_catalog_modules = [\n  "novatrail/check-board",\n]\n` }, { api: false, facts: true, app: false, widgets: false }],
