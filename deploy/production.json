@@ -20,6 +20,11 @@
       "sha256": "0d514e008004453a8dfa6596b1bdaac638fb24714582f0062796cafebbee9565"
     }
   },
+  "ios": {
+    "bundleId": "com.altedtech.novatrail",
+    "name": "NovaTrail",
+    "googleClientId": "306463944576-34uinunmuddirhrm7ckoldeva6p30ehi.apps.googleusercontent.com"
+  },
   "admission": {
     "rung": "author"
   }

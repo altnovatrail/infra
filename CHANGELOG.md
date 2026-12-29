@@ -11,7 +11,7 @@ For the owner of a self-hosted copy ([SELF-HOSTING.md](SELF-HOSTING.md)): what t
 
 ## Next
 
-- **The list may name an app for iOS**, in the new block `ios` of `deploy/production.json`: its Bundle ID, its name and the ID of Google's client of the type iOS. You need not add it: a list without it stays right, and the deployment does not build the app yet ([Sign-in with Google](SELF-HOSTING.md#7-sign-in-with-google), step 5).
+- **The list may name an app for iOS**, in the new block `ios` of `deploy/production.json`: its Bundle ID, its name and the ID of Google's client of the type iOS. The platform's list now names the platform's app: leave that block out of yours. A list without it stays right, and the deployment does not build the app yet ([Sign-in with Google](SELF-HOSTING.md#7-sign-in-with-google), step 5).
 
 ## 2026-12-25 — a report of a task mails you, and a wrong task is stopped at once ([#186](https://github.com/altnovatrail/infra/pull/186))
 
