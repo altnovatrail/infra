@@ -81,6 +81,7 @@
 - **The list** — format 1, its JSON schema in `deploy/schema/`; a field the schema does not know is an error. It names:
   - the release of `api` — the tag, the name and sha256 of the binary `linux_amd64`, and the sha256 of the `Dockerfile`. It names no module packages: the build stage of `api` puts them into the image by the `modules.json` embedded in the binary;
   - the release of `app` — the tag, the name and sha256 of the build's archive, and the sha256 of `/deployment.json`;
+  - optional, `ios` — the app for iOS, not rolled out yet;
   - the lowest rung of the admission of models of `api` — the code of a rung of `tutor`, `author` or `full` (`tutor`'s [`admission/models.go`](https://github.com/altnovatrail/tutor/blob/28ea592/admission/models.go) at 28ea592). `infra` keeps it beside the list, and the list names it explicitly, although `api` takes `full` without a value.
 
   Beside it lie `deploy/production/deployment.json` — the values of `/deployment.json`, format 1 —, `deploy/production/facts.json` — the deployment facts in the form `facts` of the admission table, whose type and reading are `tutor`'s —, and, if a self-hosted copy has them, its own legal texts, `deploy/production/legal/`. The list names neither the configuration of OpenTofu, which is code of the same commit, nor the mode of reading `api_reading_mode`, which the configuration sets and `api check` checks.
@@ -520,6 +521,7 @@
   - on turning Google on, the Firebase console creates the OAuth client itself — its ID starts with the project number — and asks for no form with the client's ID and secret. After the step there are still two authorized domains, and `tofu plan` gives "No changes": the step changes the sign-in provider, not what the module holds;
   - the default scopes are enough for the consent screen — email, profile, openid — and they need no app verification (sources 4.7). A user will see the app's name and logo only after brand verification, and before it the address; brand verification comes with a domain of its own, after О-16. The Audience of Google Auth Platform is External and In production: the API does not read this setting, and the console shows it. The limit "0 users / 100 user cap" on the same page concerns only unverified sensitive scopes, and the sign-in has none;
   - no sign-in left an entry in Admin Activity.
+- **Google's client for the app for iOS** — the operator's step too, a client of the type iOS in the same project, for the app's Bundle ID: Google refuses a client of the type web in an app (sources 4.7). It has no secret. Its ID is in the list, not in `/deployment.json`, since only the build takes it. App Check of the client stays off: it asks for Apple's Team ID and for code of Firebase's in the app.
 - **`api-run`** — the role `signInUsers` on the project, with three rights, for the calls of `api`'s port of sign-in (sources 4.7; [`api` v0.1.6](https://github.com/altnovatrail/api/blob/v0.1.6/docs/decisions.md)):
   - `firebaseauth.users.get` — for the revocation check and the list of users, `accounts:lookup` and `accounts:batchGet`;
   - `firebaseauth.users.update` — for revoking tokens, `accounts:update`;
@@ -537,6 +539,7 @@
 — *Rejected:*
 - Firebase Auth without the move, as `api` decided it for itself — the settings would stay in the console, and the module would hold neither the domains nor the email turned off;
 - the provider Google in the module — the client's secret in the state;
+- an app for iOS in the Firebase project, `google_firebase_apple_app` — `app` signs in by the web app's parameters and Google's token, and nothing would read it, while Firebase makes a key of its own with each such app ([API keys for Firebase](https://firebase.google.com/docs/projects/api-keys): "Create a Firebase Apple App > `iOS key` auto-created");
 - the predefined `roles/firebaseauth.admin` for `api-run` — with it `api` would edit the sign-in settings;
 - the domains as a step of the deployment — one more service account with `configs.update`, a right that cannot be narrowed to the domains;
 - `localhost` or `127.0.0.1` in the domains of production — the argument above.

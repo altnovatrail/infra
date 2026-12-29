@@ -172,6 +172,8 @@ Not `infra`: `api` keeps the Neon database `aws-us-east-1`; Firebase Auth proces
 }
 ```
 
+A deployment with the app for iOS adds the block `ios`: `bundleId`, `name` and `googleClientId`, all three. The rollout does not read it yet.
+
 The name of the binary of `api` is by the contract of its release, `api_<tag>_linux_amd64`; beside the binary the release carries the `Dockerfile` and `SHA256SUMS`, each file with a signature ([`api` v0.1.5](https://github.com/altnovatrail/api/releases/tag/v0.1.5)). The platform's list is `deploy/production.json`; a release of `api` or `app` is raised in it by `just pin-api` or `just pin-app`, which `spec`'s `xrepo ship` runs by `.github/pins.json` on the release's verified files, or by hand. The deployment runs the binary's commands `check`, `migrate` and `after` as jobs, the clock runs `sweep` as one, the operator runs `tasks` as one, by hand, and `countries`, `invite` and `reports` with the binary itself (`api`'s README at [v0.1.16](https://github.com/altnovatrail/api/blob/v0.1.16/README.md) and [v0.1.20](https://github.com/altnovatrail/api/blob/v0.1.20/README.md)).
 
 **A pull request with the list** — CI without access to production:
@@ -324,6 +326,7 @@ Each site answers at two addresses, `web.app` and `firebaseapp.com`, with the sa
 |---|---|---|
 | Identity Platform and its settings, the authorized domains | the module, by the configuration's service account | `tofu/sign_in.tf` |
 | sign-in through Google, the OAuth client, the consent screen | the operator, once, after the first `apply` | in the project; the client's secret is only with Google |
+| Google's client of the type iOS, for the app for iOS | the operator, once | in the project, with no secret; its ID — `ios.googleClientId` of the list |
 | the rights of `api` on the sign-in users | `bootstrap.sh` creates the role, the module grants it | `tofu/bootstrap.sh`, `tofu/identities.tf` |
 
 The price is by monthly active users: sign-in through Google is free up to 50,000, then $0.0055 for each (sources 4.7).
@@ -334,6 +337,8 @@ The price is by monthly active users: sign-in through Google is free up to 50,00
 3. Google Auth Platform: Audience — External and In production: in the mode Testing only the named test users sign in, no more than 100 (sources 4.7). Scopes — only the default ones, email, profile and openid; they need no app verification. The user will see the name and the logo after brand verification, and before it the address `<project>.firebaseapp.com`; brand verification comes with a domain of its own, after О-16. The API does not read the Audience: the operator checks it in the console;
 4. do not touch the authorized domains in the console: the module holds them, and the next `apply` removes one added by hand;
 5. `tofu plan` after the step shows no changes: the step changes the sign-in provider, not the settings the module holds.
+
+**The operator's step: Google's client for the app for iOS**, only for a deployment with that app. Google Cloud → Google Auth Platform → Clients → Create client, in the deployment's own project: the sign-in service takes the tokens of another project's client only once its ID is added to the provider by hand (sources 4.7). The type is iOS; the Bundle ID is the app's; App Store ID and Team ID stay empty and App Check off. The client has no secret, and its file is not needed: its ID goes into the block `ios` of the list. No app for iOS is made in Firebase.
 
 A learner signs in through the window with their own Google account, not only with the operator's. Self-hosting does the same step in its own project.
 

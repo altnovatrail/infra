@@ -190,6 +190,13 @@ test("a list that holds passes every check", async () => {
   }
 });
 
+const ios = { bundleId: "org.example.novatrail", name: "NovaTrail", googleClientId: "000000000000-synthetic0.apps.googleusercontent.com" };
+
+test("a list with the values of the app for iOS passes", async () => {
+  const r = await world({ edit: (l) => (l.ios = ios) }).check();
+  assert.ok(r.ok, r.output);
+});
+
 test("the same tag of api as on the base passes", async () => {
   const r = await world({ tag: "v0.1.0", baseTag: "v0.1.0" }).check();
   assert.ok(r.ok, r.output);
@@ -327,6 +334,8 @@ test("a list the base has is not removed, so that a lower api cannot come after"
 test("refusals, each on its own", async (t) => {
   const cases = [
     ["a field the schema does not know", { edit: (l) => (l.api.extra = 1) }, undefined, /does not hold to its schema: \/api must NOT have unevaluated properties: extra/],
+    ["an app for iOS with no client of Google's", { edit: (l) => (l.ios = { ...ios, googleClientId: undefined }) }, undefined, /does not hold to its schema: \/ios must have required property 'googleClientId'/],
+    ["a client of Google's that is a URL scheme", { edit: (l) => (l.ios = { ...ios, googleClientId: "com.googleusercontent.apps.000000000000-synthetic0" }) }, undefined, /does not hold to its schema: \/ios\/googleClientId must match pattern/],
     ["a tag that is not exact", { edit: (l) => (l.api.release = "latest") }, undefined, /does not hold to its schema/],
     ["a binary of another release", { edit: (l) => (l.api.binary.name = "api_v0.1.9_linux_amd64") }, undefined, /api's binary is api_v0\.1\.9_linux_amd64, and its release v0\.2\.0 names it api_v0\.2\.0_linux_amd64/],
     ["a binary of another sha256", { edit: (l) => (l.api.binary.sha256 = "0".repeat(64)) }, undefined, /api_v0\.2\.0_linux_amd64 of api v0\.2\.0 has sha256 [0-9a-f]{64}, and the list names 0{64}/],
