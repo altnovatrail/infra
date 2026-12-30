@@ -10,11 +10,17 @@ export const RULES = ["deployment.api-origin", "deployment.widgets-origin", "dep
 // nothing else — not another address of 127.0.0.0/8, nor a name under localhost.
 export const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
+// The address of a native shell, where app is open inside an app for a device. The URL Standard
+// serializes its origin as "null", while the shell's own location.origin gives the address; and it
+// is on no loopback host, though it names localhost.
+const SHELL = /^capacitor:\/\/[a-z0-9.-]+$/;
+
 // What a reader gives file read at origin, with validate the compiled schema of the file: {} when it
 // accepts it, or { refused_by, fields }, the paths in the order of code units. origin is where app
-// is open, as the URL Standard serializes an origin; anything else is no case of reading.
+// is open, as the URL Standard serializes an origin, or the address of a native shell; anything
+// else is no case of reading.
 export function readingOf(validate, origin, file) {
-  if (originOf(origin) !== origin) throw new Error(`${JSON.stringify(origin)} is not an origin as the URL Standard serializes it`);
+  if (!SHELL.test(origin) && originOf(origin) !== origin) throw new Error(`${JSON.stringify(origin)} is not an origin as the URL Standard serializes it`);
   if (!validate(file)) return { refused_by: "schema", fields: fieldsOf(validate.errors) };
   const broken = brokenRule(origin, file);
   return broken ? { refused_by: broken.rule, fields: [broken.field] } : {};
@@ -22,7 +28,7 @@ export function readingOf(validate, origin, file) {
 
 // The first rule the file breaks, in the order of the text's table, with the one field it names.
 function brokenRule(origin, { api, widgets }) {
-  const loopback = LOOPBACK.has(new URL(origin).hostname);
+  const loopback = !SHELL.test(origin) && LOOPBACK.has(new URL(origin).hostname);
   if (originOf(api) !== api) return { rule: "deployment.api-origin", field: "api" };
   if (originOf(widgets) !== widgets) return { rule: "deployment.widgets-origin", field: "widgets" };
   if (api.startsWith("http:") && !loopback) return { rule: "deployment.loopback", field: "api" };

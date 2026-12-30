@@ -1,0 +1,5 @@
+# GitHub's own machines whose labels this release of actionlint does not know yet. A label leaves
+# the list once a newer actionlint knows it.
+self-hosted-runner:
+  labels:
+    - xcode-27

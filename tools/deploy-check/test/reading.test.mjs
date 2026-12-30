@@ -40,6 +40,21 @@ for (const name of vectors) {
   });
 }
 
+// spec's own cases of a shell's address come with a later tag of the submodule than this one.
+test("a native shell's address is a place app is open at, and no loopback, though it names localhost", () => {
+  const origin = "capacitor://localhost";
+  const file = {
+    format: 2,
+    api: "https://api.example.org",
+    widgets: "https://widgets.example.net",
+    signIn: { service: "firebase", apiKey: "synthetic-web-api-key", authDomain: "example-project.firebaseapp.com", projectId: "example-project", appId: "synthetic-web-app-id" },
+  };
+  assert.deepEqual(readingOf(validator(), origin, file), {});
+  assert.deepEqual(readingOf(validator(), origin, { ...file, api: "http://localhost:8080" }), { refused_by: "deployment.loopback", fields: ["api"] });
+  assert.deepEqual(readingOf(validator(), origin, { ...file, widgets: "http://localhost:5174" }), { refused_by: "deployment.widgets-loopback", fields: ["widgets"] });
+  assert.throws(() => readingOf(validator(), "capacitor://localhost/", file), /is not an origin/);
+});
+
 test("an origin not written as the URL Standard serializes it is no case of reading", () => {
   assert.throws(() => readingOf(validator(), "https://app.example.org/", {}), /is not an origin as the URL Standard serializes it/);
 });

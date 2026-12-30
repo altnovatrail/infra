@@ -1,15 +1,18 @@
 // The pin of a release of api or of app's build in the deployment's list: the block of the
 // repository in <deploy dir>/production.json raised to the release — its tag, and the name and
 // sha256 of each file the list names of it: api's binary linux_amd64 and its Dockerfile, app's
-// archive — by the files of the release in a folder that spec's xrepo ship has filled and
-// verified by .github/pins.json: SHA256SUMS, which release-verify accepted, and the files, each
-// held to its line there. app's sha256 of deployment.json names the deployment's own file, no file
+// archive — by the files of the release in a folder that spec's xrepo ship has filled and verified
+// by .github/pins.json: SHA256SUMS, which release-verify accepted, and the files, each held to its
+// line there. The block ios is the app for iOS out of a release of app, the archive of its project
+// and that of the site: once it names a release, a release of app that has both raises it too, and
+// the first is named by ios itself, by hand, for from then on the deployment builds the app and
+// needs Apple's secrets. app's sha256 of deployment.json names the deployment's own file, no file
 // of the release, and stays, as does every other key of the list. Nothing is written when a file is
 // missing or not of its sum; the same release and folder write the same list again. With --check,
 // deploy-check then checks the whole list against origin/main, and a list it refuses is put back as
 // it was.
 //
-//   node tools/deploy-check/pin.mjs [--check] <api|app> <tag> <folder> [<deploy dir>]
+//   node tools/deploy-check/pin.mjs [--check] <api|app|ios> <tag> <folder> [<deploy dir>]
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -19,7 +22,7 @@ import { justProgram, Refusal, ROOT, sha256 } from "./check.mjs";
 
 const TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const SUM = /^([0-9a-f]{64}) [ *](\S+)$/;
-const USAGE = "usage: pin [--check] <api|app> <tag> <folder> [<deploy dir>]";
+const USAGE = "usage: pin [--check] <api|app|ios> <tag> <folder> [<deploy dir>]";
 
 // The files of a release the list names, by the key of its block that holds each, and whether that
 // key names the file as well as its sum.
@@ -29,6 +32,10 @@ export const FILES = {
     { key: "dockerfile", name: "Dockerfile", named: false },
   ],
   app: (tag) => [{ key: "archive", name: `app_${tag}.tar.gz`, named: true }],
+  ios: (tag) => [
+    { key: "archive", name: `app-ios_${tag}.tar.gz`, named: true },
+    { key: "site", name: `app_${tag}.tar.gz`, named: true },
+  ],
 };
 
 // The lines of a SHA256SUMS, by the file each names.
@@ -63,7 +70,8 @@ export function pinned(list, repo, tag, folder) {
     if (sha256(file) !== want) throw new Refusal(`${repo} ${tag}: ${name} in ${folder} is not the file its SHA256SUMS lists`);
     next[repo][key] = { ...(named ? { name } : {}), sha256: want };
   }
-  return next;
+  // A release from before the app for iOS raises the site alone.
+  return repo === "app" && next.ios?.release && sums.has(FILES.ios(tag)[0].name) ? pinned(next, "ios", tag, folder) : next;
 }
 
 // deploy-check of the repository's list, by the just that runs the recipe: whether it passed.
@@ -92,7 +100,10 @@ export function pin(repo, tag, folder, deployDir = path.join(ROOT, "deploy"), ch
     fs.writeFileSync(file, before);
     throw new Refusal(`deploy-check refused the list raised to ${repo} ${tag}; it is as it was`);
   }
-  return `${repo} ${tag}: ${FILES[repo](tag).map(({ key }) => `${key} ${next[repo][key].sha256}`).join(", ")}`;
+  const line = (block) => `${block} ${tag}: ${FILES[block](tag).map(({ key }) => `${key} ${next[block][key].sha256}`).join(", ")}`;
+  if (repo !== "app" || !next.ios) return line(repo);
+  if (next.ios.release === tag) return `${line("app")}; ${line("ios")}`;
+  return `${line("app")}; ${next.ios.release ? `the release has no app for iOS, which stays ${next.ios.release}` : "the list names no release of the app for iOS, and just pin-ios names the first"}`;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

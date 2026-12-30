@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "The deployment's list",
-  "description": "deploy/production.json, format 1: the exact releases of api and of app's build that the deployment ships, by tag and sha256 of each file, and the lowest admission rung of api's models. A pull request changes it, by hand or by the recipes pin-api and pin-app, and its merge into main is the deployment. A field this schema does not know is an error.",
+  "description": "deploy/production.json, format 1: the exact releases of api, of app's build and of the app for iOS that the deployment ships, by tag and sha256 of each file, and the lowest admission rung of api's models. A pull request changes it, by hand or by the recipes pin-api and pin-app, and its merge into main is the deployment. A field this schema does not know is an error.",
   "type": "object",
   "properties": {
     "format": {
@@ -102,11 +102,51 @@
           "type": "string",
           "pattern": "^[0-9]+-[0-9a-z]+\\.apps\\.googleusercontent\\.com$",
           "description": "The ID of Google's OAuth client of the type iOS, made for the Bundle ID in the deployment's own project. No secret: an iOS client has none."
+        },
+        "release": {
+          "$ref": "#/$defs/tag",
+          "description": "The tag of the release of altnovatrail/app the app for iOS is built from. It may be another than the site's, and the check says so. Without it the deployment builds no app for iOS."
+        },
+        "archive": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^app-ios_v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.tar\\.gz$",
+              "description": "The archive of the app's project in the release, app-ios_<tag>.tar.gz; the check holds its tag to release."
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          },
+          "required": ["name", "sha256"],
+          "unevaluatedProperties": false
+        },
+        "site": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^app_v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.tar\\.gz$",
+              "description": "The archive of the site's build of the same release, app_<tag>.tar.gz, which goes into the app; the check holds its tag to release."
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256",
+              "description": "The sha256 of that archive, which the project's own release.json names too."
+            }
+          },
+          "required": ["name", "sha256"],
+          "unevaluatedProperties": false
         }
       },
       "required": ["bundleId", "name", "googleClientId"],
+      "dependentRequired": {
+        "release": ["archive", "site"],
+        "archive": ["release"],
+        "site": ["release"]
+      },
       "unevaluatedProperties": false,
-      "description": "What the app for iOS is built with and the page does not read, so that it is not in /deployment.json. Without it the deployment has no app for iOS."
+      "description": "The app for iOS: what it is built with and the page does not read, so that it is not in /deployment.json, and, once there is one to build, the release it is built from. Without the block the deployment has no app for iOS."
     },
     "admission": {
       "type": "object",

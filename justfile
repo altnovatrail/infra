@@ -375,6 +375,11 @@ pin-api tag folder: (_pin "api" tag folder)
 # Raise deploy/production.json to a release of app, then check it
 pin-app tag folder: (_pin "app" tag folder)
 
+# The first release of the app for iOS goes into the list by this recipe, once the environment
+# production-ios and Apple's side are ready; pin-app raises it from then on.
+# Name a release of app in the list's block ios, from a folder with SHA256SUMS and both archives, then check the list
+pin-ios tag folder: (_pin "ios" tag folder)
+
 _pin repo tag folder: _tools
     node tools/deploy-check/pin.mjs --check {{ quote(repo) }} {{ quote(tag) }} {{ quote(join(invocation_directory(), folder)) }}
 
@@ -473,6 +478,18 @@ deploy-widgets-check outputs: _tools
 # stand-in for the widgets' site: no cloud, no network.
 deploy-widgets-test: _tools
     node --test tools/deploy/test/widgets.test.mjs
+
+# What the app for iOS is built from by the list, into a folder that must not be there yet: its
+# project, its page with deployment.json, and the settings of the build. The Mac then builds, signs
+# and sends it by tools/deploy/ios-mac.mjs and testflight.mjs, with Node.js alone and no just.
+# Write what the list's app for iOS is built from into a folder
+deploy-ios-files folder: _tools
+    node tools/deploy/ios.mjs {{ quote(join(invocation_directory(), folder)) }}
+
+# The app for iOS — tools/deploy/ios.mjs, ios-mac.mjs and testflight.mjs — on a synthetic release,
+# against stand-ins for macOS' programs and for App Store Connect: no Mac, no network.
+deploy-ios-test: _tools
+    node --test tools/deploy/test/ios.test.mjs tools/deploy/test/ios-mac.test.mjs tools/deploy/test/testflight.test.mjs
 
 # The workflow of the deployment, .github/workflows/deploy.yml, runs these; each also runs
 # by hand, where the repository is checked out with its origin.

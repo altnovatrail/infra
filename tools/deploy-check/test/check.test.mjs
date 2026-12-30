@@ -192,9 +192,49 @@ test("a list that holds passes every check", async () => {
 
 const ios = { bundleId: "org.example.novatrail", name: "NovaTrail", googleClientId: "000000000000-synthetic0.apps.googleusercontent.com" };
 
-test("a list with the values of the app for iOS passes", async () => {
+// An edit of the list's world with a release of the app for iOS: the project's archive, whose
+// release.json names the site's, both of `release`. `says` changes release.json, `project` the
+// project's folder before it is packed, `list` the block after.
+const withIos = ({ release = "v0.3.0", says = {}, project, list: change } = {}) => (l, w) => {
+  const folder = path.join(w.releases, "app", release);
+  fs.mkdirSync(folder, { recursive: true });
+  const site = `app_${release}.tar.gz`;
+  for (const name of [site, `${site}.sigstore.json`]) {
+    if (release !== "v0.3.0") fs.copyFileSync(path.join(w.releases, "app", "v0.3.0", name.replace(release, "v0.3.0")), path.join(folder, name));
+  }
+  const packed = path.join(w.releases, "..", "project");
+  for (const [name, text] of Object.entries({
+    "release.json": JSON.stringify({ version: release, site: { name: site, sha256: l.app.archive.sha256 }, ...says }),
+    "scripts/shell.ts": "",
+    "ios/archive.sh": "",
+    "ios/App/App/PrivacyInfo.xcprivacy": "",
+  })) {
+    fs.mkdirSync(path.dirname(path.join(packed, name)), { recursive: true });
+    fs.writeFileSync(path.join(packed, name), text);
+  }
+  project?.(packed);
+  const archive = `app-ios_${release}.tar.gz`;
+  assert.equal(spawnSync("/usr/bin/tar", ["-czf", path.join(folder, archive), "-C", packed, "."]).status, 0);
+  fs.writeFileSync(path.join(folder, `${archive}.sigstore.json`), "{}");
+  l.ios = { ...ios, release, archive: { name: archive, sha256: hash(fs.readFileSync(path.join(folder, archive))) }, site: { name: site, sha256: l.app.archive.sha256 } };
+  change?.(l.ios);
+};
+
+test("a list with the values of the app for iOS alone passes, and says that none is built", async () => {
   const r = await world({ edit: (l) => (l.ios = ios) }).check();
   assert.ok(r.ok, r.output);
+  assert.match(r.stdout, /the app for iOS: the list names no release of it, and none is built/);
+});
+
+test("a list with a release of the app for iOS passes, and one of another release than the site's says so", async () => {
+  const same = await world({ edit: withIos() }).check();
+  assert.ok(same.ok, same.output);
+  assert.match(same.stdout, /the app for iOS v0\.3\.0: app-ios_v0\.3\.0\.tar\.gz is verified, and is the project of the release for its site/);
+  assert.match(same.stdout, /app_v0\.3\.0\.tar\.gz is verified, and holds a build that reads production\/deployment\.json at capacitor:\/\/localhost/);
+  assert.doesNotMatch(same.stdout, /WARNING/);
+  const other = await world({ edit: withIos({ release: "v0.2.9" }) }).check();
+  assert.ok(other.ok, other.output);
+  assert.match(other.stdout, /WARNING: the app for iOS is of app v0\.2\.9, and the site of v0\.3\.0/);
 });
 
 test("the same tag of api as on the base passes", async () => {
@@ -336,6 +376,13 @@ test("refusals, each on its own", async (t) => {
     ["a field the schema does not know", { edit: (l) => (l.api.extra = 1) }, undefined, /does not hold to its schema: \/api must NOT have unevaluated properties: extra/],
     ["an app for iOS with no client of Google's", { edit: (l) => (l.ios = { ...ios, googleClientId: undefined }) }, undefined, /does not hold to its schema: \/ios must have required property 'googleClientId'/],
     ["a client of Google's that is a URL scheme", { edit: (l) => (l.ios = { ...ios, googleClientId: "com.googleusercontent.apps.000000000000-synthetic0" }) }, undefined, /does not hold to its schema: \/ios\/googleClientId must match pattern/],
+    ["a release of the app for iOS with no archive of it", { edit: (l) => (l.ios = { ...ios, release: "v0.3.0" }) }, undefined, /does not hold to its schema: \/ios must have propert(y|ies) archive/],
+    ["an archive of the app for iOS and no release", { edit: withIos({ list: (l) => delete l.release }) }, undefined, /does not hold to its schema: \/ios must have propert(y|ies) release/],
+    ["an app for iOS named by another release", { edit: withIos({ list: (l) => (l.archive.name = "app-ios_v0.2.9.tar.gz") }) }, undefined, /the app for iOS names app-ios_v0\.2\.9\.tar\.gz, and its release v0\.3\.0 names it app-ios_v0\.3\.0\.tar\.gz/],
+    ["an app for iOS release-verify refuses", { edit: withIos() }, "app-ios_", /release-verify refused app-ios_v0\.3\.0\.tar\.gz of app v0\.3\.0/],
+    ["a project that says it is of another release", { edit: withIos({ says: { version: "v0.2.9" } }) }, undefined, /app-ios_v0\.3\.0\.tar\.gz says it is of "v0\.2\.9", and the list names v0\.3\.0/],
+    ["a project made for another site", { edit: withIos({ says: { site: { name: "app_v0.3.0.tar.gz", sha256: "9".repeat(64) } } }) }, undefined, /goes with app_v0\.3\.0\.tar\.gz of sha256 9{64}, and the list names/],
+    ["a project with no script of its page", { edit: withIos({ project: (dir) => fs.rmSync(path.join(dir, "scripts"), { recursive: true }) }) }, undefined, /app-ios_v0\.3\.0\.tar\.gz holds no scripts\/shell\.ts/],
     ["a tag that is not exact", { edit: (l) => (l.api.release = "latest") }, undefined, /does not hold to its schema/],
     ["a binary of another release", { edit: (l) => (l.api.binary.name = "api_v0.1.9_linux_amd64") }, undefined, /api's binary is api_v0\.1\.9_linux_amd64, and its release v0\.2\.0 names it api_v0\.2\.0_linux_amd64/],
     ["a binary of another sha256", { edit: (l) => (l.api.binary.sha256 = "0".repeat(64)) }, undefined, /api_v0\.2\.0_linux_amd64 of api v0\.2\.0 has sha256 [0-9a-f]{64}, and the list names 0{64}/],

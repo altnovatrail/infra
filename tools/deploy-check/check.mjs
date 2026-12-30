@@ -20,10 +20,14 @@
 //   6. a self-hosted copy's production/legal, if there is one: nothing but files and folders, and
 //      spec's legal-check-dir at the tag of the submodule — an early sign too, since api checks the
 //      folder again by its own part legal/;
-//   7. the rung the configuration tells api's service and the jobs of the check: api_admission_rung
+//   7. the app for iOS, where the list names a release of it: the archive of its project and that of
+//      the site it goes with, both of that release, each verified and of the sha256 named; the
+//      project holding what the deployment builds it by and naming that very site; and
+//      production/deployment.json read at the address of the app's native shell;
+//   8. the rung the configuration tells api's service and the jobs of the check: api_admission_rung
 //      of tofu/production.auto.tfvars, or its default in tofu/variables.tf, and the rung full
 //      wherever the facts name a category under 18;
-//   8. api's tag no lower than in the list at <ref>, the main a pull request merges into; with no
+//   9. api's tag no lower than in the list at <ref>, the main a pull request merges into; with no
 //      list there, nothing to hold it to.
 // A list that fails its schema is refused there; every other check runs, each says what it found,
 // and any refusal fails the run. With no production.json there is nothing to check yet, and it says
@@ -53,6 +57,8 @@ const DEPLOYMENT_ID = /^https:\/\/altnovatrail\.github\.io\/spec\/deployment\/([
 // A pull request's check knows no site, and the rules of reading look at no more of the origin than
 // whether its host is a loopback one: it reads the file at the origin of web.app itself.
 export const HOSTED_ORIGIN = "https://web.app";
+// Where app is open in the app for iOS: the address of Capacitor's shell, the same in every app.
+export const SHELL_ORIGIN = "capacitor://localhost";
 const ORGANIZATION = "altnovatrail";
 const DIALECT = "https://json-schema.org/draft/2020-12/schema";
 const TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -250,6 +256,33 @@ export function unpackBuild(archive, archiveName, dir) {
   const assets = path.join(dir, "assets");
   if (!fs.statSync(assets, { throwIfNoEntry: false })?.isDirectory() || !buildFiles(assets).length) throw new Refusal(`${archiveName} holds no file under assets/`);
   if (fs.existsSync(path.join(dir, "deployment.json"))) throw new Refusal(`${archiveName} holds a deployment.json of its own, and that file is the deployment's`);
+  return dir;
+}
+
+// The names app's release gives the two archives the app for iOS is built from, by the list's tag.
+export function iosNamesHold(ios) {
+  for (const [key, want] of [["archive", `app-ios_${ios.release}.tar.gz`], ["site", `app_${ios.release}.tar.gz`]]) {
+    if (ios[key].name !== want) throw new Refusal(`the app for iOS names ${ios[key].name}, and its release ${ios.release} names it ${want}`);
+  }
+}
+
+// What the deployment takes from the archive of the app's project by its path: the project's own
+// word on its release, the script of the web folder, the one that builds, and the app's answers to
+// Apple about data, which the built app is looked at for.
+const IOS_FILES = ["release.json", "scripts/shell.ts", "ios/archive.sh", "ios/App/App/PrivacyInfo.xcprivacy"];
+
+// The archive of the app's project unpacked into dir, holding what the deployment builds it by, of
+// the list's release, and made for the very archive of the site the list names beside it.
+export function unpackIos(archive, ios, dir) {
+  unpackArchive(archive, ios.archive.name, dir);
+  for (const name of IOS_FILES) {
+    if (!fs.statSync(path.join(dir, name), { throwIfNoEntry: false })?.isFile()) throw new Refusal(`${ios.archive.name} holds no ${name}`);
+  }
+  const says = readJson(path.join(dir, "release.json"), `release.json of ${ios.archive.name}`);
+  if (says?.version !== ios.release) throw new Refusal(`${ios.archive.name} says it is of ${JSON.stringify(says?.version ?? null)}, and the list names ${ios.release}`);
+  if (says.site?.name !== ios.site.name || says.site?.sha256 !== ios.site.sha256) {
+    throw new Refusal(`${ios.archive.name} goes with ${says.site?.name ?? "no archive of the site"} of sha256 ${says.site?.sha256 ?? "none"}, and the list names ${ios.site.name} of ${ios.site.sha256}`);
+  }
   return dir;
 }
 
@@ -617,6 +650,21 @@ export async function run(deployDir, base, standIns = {}) {
       if (!fs.existsSync(deploymentFile)) return "the CSP header is not made: production/deployment.json is not there";
       buildCsp(build, deploymentFile);
     });
+    // The app for iOS is built from its own release of app, which may be another than the site's.
+    const { ios } = list;
+    if (ios && !ios.release) lines.push("the app for iOS: the list names no release of it, and none is built");
+    if (ios?.release) {
+      if (ios.release !== app.release) lines.push(`WARNING: the app for iOS is of app ${ios.release}, and the site of ${app.release}`);
+      await step("the archives of the app for iOS are named by its release", () => iosNamesHold(ios));
+      await step(`the app for iOS ${ios.release}: ${ios.archive.name} is verified, and is the project of the release for its site`, async () => {
+        const file = await releaseFile("app", ios.release, ios.archive.name, ios.archive.sha256, path.join(work, "ios"), standIns);
+        unpackIos(file, ios, path.join(work, "ios-project"));
+      });
+      await step(`the app for iOS ${ios.release}: ${ios.site.name} is verified, and holds a build that reads production/deployment.json at ${SHELL_ORIGIN}`, async () => {
+        const file = await releaseFile("app", ios.release, ios.site.name, ios.site.sha256, path.join(work, "ios-site"), standIns);
+        deploymentHolds(unpackBuild(file, ios.site.name, path.join(work, "ios-build")), deploymentFile, SHELL_ORIGIN);
+      });
+    }
     let declared;
     await step("production/facts.json declares facts of spec's admission table", () => {
       declared = factsHoldToTheTable(path.join(deployDir, "production", "facts.json"));

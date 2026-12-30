@@ -172,7 +172,7 @@ Not `infra`: `api` keeps the Neon database `aws-us-east-1`; Firebase Auth proces
 }
 ```
 
-A deployment with the app for iOS adds the block `ios`: `bundleId`, `name` and `googleClientId`, all three. The rollout does not read it yet.
+A deployment with the app for iOS adds the block `ios`: `bundleId`, `name` and `googleClientId`, all three, and the release to build: its checks, its jobs `web` and `ios` in the workflow below and its environment are in [the app for iOS](#39-the-app-for-ios).
 
 The name of the binary of `api` is by the contract of its release, `api_<tag>_linux_amd64`; beside the binary the release carries the `Dockerfile` and `SHA256SUMS`, each file with a signature ([`api` v0.1.5](https://github.com/altnovatrail/api/releases/tag/v0.1.5)). The platform's list is `deploy/production.json`; a release of `api` or `app` is raised in it by `just pin-api` or `just pin-app`, which `spec`'s `xrepo ship` runs by `.github/pins.json` on the release's verified files, or by hand. The deployment runs the binary's commands `check`, `migrate` and `after` as jobs, the clock runs `sweep` as one, the operator runs `tasks` as one, by hand, and `countries`, `invite` and `reports` with the binary itself (`api`'s README at [v0.1.16](https://github.com/altnovatrail/api/blob/v0.1.16/README.md) and [v0.1.20](https://github.com/altnovatrail/api/blob/v0.1.20/README.md)).
 
@@ -237,7 +237,7 @@ Each job after `target` asks on a retry whether `main` is at the commit. `.githu
 **The operator's step before the first deployment**, after `bootstrap.sh`:
 1. `tofu/ci.env` — the two lines that `bootstrap.sh` printed, `GCP_WORKLOAD_IDENTITY_PROVIDER=…` and `GCP_CONFIG_SERVICE_ACCOUNT=…`, and nothing else; the file is committed and goes through review;
 2. the GitHub environments `production-config`, `production` and `production-hosting`: Settings → Environments → New environment, in each "Deployment branches and tags" → "Selected branches and tags" → the rule `main`. No reviewers and no wait timer: the approval is the review of the pull request. An environment that does not exist GitHub creates itself at the first job — with no rule, and then `ci-deploy-environments` of the job `config` stops the run before the jobs `api` and `app`;
-3. in `production-config`, the environment's secrets `TF_VAR_billing_account` and `TF_VAR_operator_email`; the other environments have no secrets.
+3. in `production-config`, the environment's secrets `TF_VAR_billing_account` and `TF_VAR_operator_email`; `production` and `production-hosting` have no secrets.
 
 While `tofu/ci.env`, `tofu/production.auto.tfvars` and `tofu/backend.hcl` are not in `main`, a run of the deployment is green and does nothing; once they are, every merge that changes the deployment's paths applies the configuration in the project they name.
 
@@ -431,7 +431,8 @@ There is no cloud in the code other than Google Cloud. `bootstrap.sh` and the ro
 | the CI service account and the pool's provider for the workflow | `tofu/ci.env`, the two lines that `bootstrap.sh` prints | own |
 | the billing account, the operator's address | `TF_VAR_billing_account`, `TF_VAR_operator_email` | own |
 | the CI pool, the repository and its numbers | `workload_identity_pool_id`, `github_oidc_subject_prefix` | own |
-| the GitHub environments of the deployment and of the publishing | `deploy_environment`, `hosting_environment`, and the workflow takes them from the module's outputs; `production-config` is a constant | own |
+| the GitHub environments of the deployment and of the publishing | `deploy_environment`, `hosting_environment`, and the workflow takes them from the module's outputs; `production-config` and `production-ios` are constants | own |
+| the app for iOS | the block `ios` of the list with the copy's own Bundle ID and name, the secrets of `production-ios` from the copy's own Apple account; without the block, none is built | own |
 | the Hosting sites and the sign-in domains | the project ID: `<project>.web.app`, `<project>.firebaseapp.com`; `web.app` is also the origin of `app` in the service's `API_APP_ORIGIN`; the widgets' site `<project>-widgets.web.app`, so the project ID is at most 22 characters | own |
 | the image of `api` and the service | `api_image` — an image from the copy's registry, `api_serving` | own |
 | the databases `api` and `openfga` | its own Neon project; four connection strings as versions of the secrets `api-migrate-database-url`, `api-migrate-openfga-database-url`, `api-database-url` and `api-openfga-database-url`, by the operator's hand | own |
@@ -590,6 +591,35 @@ A Custom-Time cannot decrease, but a rewrite of the object resets it. A form wit
 **What it called and cost** the operator reads from the lines `ai_usage` of `api`'s log and from the quota's counters in the database `api`, by the queries of [SELF-HOSTING.md](../SELF-HOSTING.md#11-logs-region-and-what-only-the-platform-has); on `novatrail` nobody has read them yet (Д32).
 
 **A copy** keeps the defaults — the rung `full`, the mode `pair`, the whole pinned index, no key — or names its own values, and declares only facts that hold for it ([SELF-HOSTING.md](../SELF-HOSTING.md#8-your-list)).
+
+### 3.9. The app for iOS
+
+A part of the deployment that a list may leave out. The platform's app and a copy's are built the same way, each under its own Bundle ID and name and with its own Apple account.
+
+**The block `ios` of the list** — `bundleId`, `name` and `googleClientId`, all three. Once there is a release to build, it names that too — `release`, a tag of `app`, and `archive` and `site`, the name and sha256 of `app-ios_<tag>.tar.gz`, the project, and of `app_<tag>.tar.gz`, the site's build of the same release, whose page goes into the app: all three or none. The site and the app may stand on different releases, and the check warns of it. The first release goes into the block by `just pin-ios <tag> <folder>`, once the operator's step below is done; from then on `just pin-app` raises it with the site's.
+
+**In a pull request with the list** both archives go through `release-verify` and the sha256 from the list; the archive of the site is the very one the project was released with, by the project's `release.json`; and `deployment.json` holds for the address of the app's shell too, `capacitor://localhost`.
+
+**The app for iOS in code** — a new release of it, a change of its block or of `deployment.json`, which lies inside the app, gives a new build in TestFlight:
+- `tools/deploy/ios.mjs`, `just deploy-ios-files <folder>`, on Linux — verifies both archives and writes what the Mac builds from: the project's archive as it came, `web/`, the page that the project's `scripts/shell.ts` writes, and `build.json`, the settings;
+- `tools/deploy/ios-mac.mjs`, on a Mac with the exact Xcode and Node.js alone — `ready` holds the certificate, its key and the profile to one another and warns of their end from 90 days before; `build` runs the project's `ios/archive.sh` with no signature and holds the app to what was asked; `sign` signs it by `codesign` in a keychain made for the command, reads the signature back and packs the `.ipa`;
+- `tools/deploy/testflight.mjs` — `check` asks App Store Connect for the app and its internal group before the build; `send` uploads the build by the App Store Connect API, waits until Apple has processed it, 45 minutes at most, and gives it to the internal groups. Run again, it sends no second build of a number;
+- `tools/deploy/ios-rehearsal.mjs` — `ready` and `sign` with a certificate and a profile made on the spot and thrown away.
+
+The number of a build is that of the workflow's run. In a pull request that changes the list or what builds the app `.github/workflows/ios.yml` builds it on a Mac and rehearses the signature, with no secret; the check is not required. `just deploy-ios-test` runs all of it on Linux against stand-ins.
+
+**The two jobs of the deploy workflow:**
+
+| Job | Environment | What it does |
+|---|---|---|
+| `web` | none | only when the part `ios` goes, after `widgets` and `api` as `app` does: `production-ios` exists and runs only from `main`, then `just deploy-ios-files`; the folder as an artifact |
+| `ios`, on GitHub's machine `xcode-27` | `production-ios` | the number of Xcode's build, then `ios-mac.mjs` and `testflight.mjs`, each step with its own secrets alone |
+
+GitHub cancels a job that got no Mac in fifteen minutes: "Re-run failed jobs" asks again. While the job `ios` waits for a machine or for Apple, the next deployment waits in the queue; cancelling the run frees it, and the next push delivers its parts.
+
+**The operator's step before the first release of it:** the environment `production-ios` with the rule `main`, as the other three; its six secrets, `IOS_CERTIFICATE`, `IOS_CERTIFICATE_KEY`, `IOS_PROFILE`, `APP_STORE_CONNECT_KEY`, `APP_STORE_CONNECT_KEY_ID` and `APP_STORE_CONNECT_ISSUER_ID`; and in App Store Connect the app and an internal group of testers. The guide has [the steps](../SELF-HOSTING.md#15-an-app-for-ios-of-your-own).
+
+**Back** it goes only forward: TestFlight takes no lower number of a build, and testers keep the one they have. The list's former release gives a new build of the older app.
 
 ## 4. Sources
 
