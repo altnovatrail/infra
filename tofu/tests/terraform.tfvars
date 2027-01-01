@@ -35,6 +35,7 @@ api_concurrency              = null
 api_cpu                      = null
 api_memory                   = null
 api_request_timeout          = null
+api_shell_origins            = null
 api_admission_rung           = null
 api_catalog_modules          = null
 api_new_profile_modules      = null

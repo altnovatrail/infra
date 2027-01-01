@@ -27,6 +27,9 @@ api_image = "us-east4-docker.pkg.dev/novatrail/images/api@sha256:e3430c99f7069a8
 # migrations.
 api_serving = true
 
+# The app for iOS: the origin its page opens at, which api answers CORS for beside the site's.
+api_shell_origins = ["capacitor://localhost"]
+
 # Platform AI: the rung, which the rung of deploy/production.json must equal, the catalog api lays,
 # and the version of api-anthropic-key the operator added by hand.
 api_admission_rung = "author"

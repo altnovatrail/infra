@@ -66,6 +66,8 @@ Do only the steps that match what leaked, and write each into the record with it
 
 **The key of a provider leaked.** Revoke the key in the provider's console at once, so that it calls nothing more; then make a new one, add it as a new version of `api-anthropic-key`, typed and never shown, as [SELF-HOSTING.md](SELF-HOSTING.md#8-your-list) adds the first one, name that version in `api_anthropic_key_version` by a pull request, and disable the old version, as in step 5. Until the merge, platform AI does not answer: close it by withdrawing a fact.
 
+**The key of the App Store Connect API or the certificate of the app for iOS leaked**, only where the deployment has that app. Neither opens learners' data. Together they let another send testers an app under your name, and such an app could read what a learner writes in it. In App Store Connect → Users and Access → Integrations revoke the key; in Certificates, Identifiers & Profiles revoke the certificate; in the app's TestFlight look through the builds, whose numbers are those of the runs of `Deploy`, and choose Expire Build for any the deployment did not send. Then make both anew, with a new profile, and set the secrets of `production-ios`, as [SELF-HOSTING.md](SELF-HOSTING.md#15-an-app-for-ios-of-your-own) has it. If a build of another's reached a tester, tell them to delete it, and count what they did in it as reached.
+
 **A right was abused, or an account of the platform acted where it should not.** Read every policy, not only the grant you noticed: the module adds its grants one member at a time (`*_iam_member` in `tofu/`), so an apply leaves alone a grant it does not name. Read them:
 
 ```bash

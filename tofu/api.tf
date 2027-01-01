@@ -61,7 +61,7 @@ locals {
   # Every secret of api a volume may name, by its id.
   api_secrets = merge(google_secret_manager_secret.api_job, google_secret_manager_secret.api_service)
 
-  # The origin app is served at, the one api answers CORS for: the default site, named after the
+  # The origin app's site is served at, which api answers CORS for: the default site, named after the
   # project.
   app_origin = "https://${google_firebase_hosting_site.app.site_id}.web.app"
 
@@ -156,11 +156,23 @@ resource "google_cloud_run_v2_service" "api" {
         value = "${floor(local.api_memory_mib * 9 / 10)}MiB"
       }
 
-      # app is on its own origin, the site's, and api on run.app: api answers CORS for that one
-      # origin, "when api has an origin of its own" (README api).
+      # app's site is on its own origin, and api on run.app: api answers CORS for that one origin,
+      # and for the native shells' below.
       env {
         name  = "API_APP_ORIGIN"
         value = local.app_origin
+      }
+
+      # The origins of the native shells app runs in, when the deployment has an app for a device. A
+      # variable of its own: the apply gives it to the image serving now, and an api that does not know
+      # it passes over it, where a second origin in API_APP_ORIGIN would keep it from starting.
+      dynamic "env" {
+        for_each = length(var.api_shell_origins) > 0 ? [join(",", var.api_shell_origins)] : []
+
+        content {
+          name  = "API_SHELL_ORIGINS"
+          value = env.value
+        }
       }
 
       # Which modules the catalog may give and which a new profile starts with, when the deployment

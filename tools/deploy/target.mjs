@@ -7,7 +7,7 @@
 //   node tools/deploy/target.mjs environments <name>...
 //
 // target prints, one `key=value` a line for $GITHUB_OUTPUT, whether the run delivers and which parts
-// of the list it delivers: `deliver`, `commit`, `image`, `api`, `facts`, `app`, `widgets`, each
+// of the list it delivers: `deliver`, `commit`, `image`, `api`, `facts`, `app`, `widgets`, `ios`, each
 // part true or false. It delivers only while main still stands on <commit>, and only once the project is set up:
 // tofu/ci.env, tofu/production.auto.tfvars and tofu/backend.hcl at <commit>. The parts are
 // the list's blocks that changed against the commit of the last run of the workflow that delivered:
@@ -21,17 +21,19 @@
 // which delivers app. The part facts is facts.json and, for a self-hosted copy, its folder of
 // legal texts, deploy/production/legal/: either changed goes by api.sh's path of the facts. So
 // does what else api's revision runs with but its image: the list's rung, and the values of
-// tofu/production.auto.tfvars that tell it the rung, the mode of reading, the catalog's list and the
-// key's version. The apply makes a revision of them that takes no traffic, and only a new revision
+// tofu/production.auto.tfvars that tell it the rung, the mode of reading, the catalog's list, the
+// key's version and the origins of the native shells. The apply makes a revision of them that takes no traffic, and only a new revision
 // brings them to it. The part widgets is the bundles of the release of modules that api's release
 // pins, on the widgets' site: it goes whenever api or app does — a new api may pin new packages, and
 // a new app's deployment.json names the site it frames them from —, before api's revision, with or
-// without api's jobs or service, which the site does not need.
+// without api's jobs or service, which the site does not need. The part ios is the app for iOS, only
+// where the list's block ios names a release: it goes when that block or the sum of deployment.json,
+// which lies inside the app, changed, and waits for api's service as app does.
 //
-// A run started by hand delivers the parts it names, among image, api, facts, app and widgets —
+// A run started by hand delivers the parts it names, among image, api, facts, app, widgets and ios —
 // widgets too whenever it names api or app, by the rule above —, and none when it names none: --by-hand=<parts>, apart by commas, or, in the workflow,
-// GITHUB_EVENT_NAME workflow_dispatch with INPUT_IMAGE, INPUT_API, INPUT_FACTS, INPUT_APP and
-// INPUT_WIDGETS true or false. Such a run
+// GITHUB_EVENT_NAME workflow_dispatch with INPUT_IMAGE, INPUT_API, INPUT_FACTS, INPUT_APP,
+// INPUT_WIDGETS and INPUT_IOS true or false. Such a run
 // is not a base: one that delivered app alone would hide a change of api it left behind, and a part
 // it did deliver is delivered again by the next push, which is safe.
 //
@@ -60,7 +62,7 @@ export class Refusal extends Error {}
 // git by its absolute path, the runner's or the devcontainer's: no folder on PATH decides it.
 const GIT = ["/usr/bin/git", "/usr/local/bin/git", "/bin/git"].find((program) => fs.existsSync(program)) ?? "/usr/bin/git";
 
-const PARTS = ["image", "api", "facts", "app", "widgets"];
+const PARTS = ["image", "api", "facts", "app", "widgets", "ios"];
 const SETUP = ["tofu/ci.env", "tofu/production.auto.tfvars", "tofu/backend.hcl"];
 const LIST = "deploy/production.json";
 const FACTS = "deploy/production/facts.json";
@@ -69,7 +71,9 @@ const WORKFLOW = "deploy.yml";
 const CONFIG_JOB = "Configuration";
 const TFVARS = "tofu/production.auto.tfvars";
 // The values of the configuration api's revision runs with beside its image and its facts.
-const REVISION_VALUES = ["api_admission_rung", "api_reading_mode", "api_catalog_modules", "api_new_profile_modules", "api_anthropic_key_version"];
+const REVISION_VALUES = ["api_admission_rung", "api_reading_mode", "api_catalog_modules", "api_new_profile_modules", "api_anthropic_key_version", "api_shell_origins"];
+// The list may name the values of an app for iOS before there is a release of it to build.
+const NO_IOS = `${LIST} names no release of the app for iOS: none is built`;
 // The green runs looked through for the last that delivered: the newest of them that did.
 const LOOK = 20;
 
@@ -210,7 +214,7 @@ function partsByHand(text) {
 // What the run delivers. `tip` and `base` are what tipOfMain and lastDelivered give; `byHand` the
 // parts a run started by hand names, or null.
 export function decide({ dir, commit, tip, base, byHand = null }) {
-  const no = { deliver: false, commit, image: false, api: false, facts: false, app: false, widgets: false };
+  const no = { deliver: false, commit, image: false, api: false, facts: false, app: false, widgets: false, ios: false };
   if (tip !== commit) return { ...no, lines: [`main stands on ${tip.slice(0, 12)} now, not on ${commit.slice(0, 12)}: its own run delivers it, and this one would roll it back`] };
   const missing = SETUP.filter((file) => !has(dir, commit, file));
   if (missing.length) return { ...no, lines: [`the project is not set up yet: ${missing.join(", ")} not at ${commit.slice(0, 12)}`] };
@@ -218,11 +222,16 @@ export function decide({ dir, commit, tip, base, byHand = null }) {
   if (byHand !== null) {
     const parts = partsByHand(byHand);
     if (parts.has("api") || parts.has("app")) parts.add("widgets");
-    return { deliver: true, commit, ...Object.fromEntries(PARTS.map((part) => [part, parts.has(part)])), lines: [`started by hand: the configuration, and ${parts.size ? [...parts].join(", ") : "no part of the list"}`] };
+    const lines = [];
+    if (parts.has("ios") && !jsonAt(dir, commit, LIST)?.ios?.release) {
+      parts.delete("ios");
+      lines.push(NO_IOS);
+    }
+    return { deliver: true, commit, ...Object.fromEntries(PARTS.map((part) => [part, parts.has(part)])), lines: [`started by hand: the configuration, and ${parts.size ? [...parts].join(", ") : "no part of the list"}`, ...lines] };
   }
 
   const list = jsonAt(dir, commit, LIST);
-  if (!list) return { deliver: true, commit, image: false, api: false, facts: false, app: false, widgets: false, lines: [`no ${LIST} at ${commit.slice(0, 12)}: the configuration alone`] };
+  if (!list) return { deliver: true, commit, image: false, api: false, facts: false, app: false, widgets: false, ios: false, lines: [`no ${LIST} at ${commit.slice(0, 12)}: the configuration alone`] };
 
   const known = base && git(dir, ["cat-file", "-e", `${base}^{commit}`], { allowFailure: true }).status === 0 ? base : null;
   const lines = [];
@@ -238,6 +247,8 @@ export function decide({ dir, commit, tip, base, byHand = null }) {
       !isDeepStrictEqual(before.admission, list.admission) ||
       !isDeepStrictEqual(revisionValues(dir, known), revisionValues(dir, commit)),
     app: !before || !isDeepStrictEqual(before.app, list.app),
+    // The app for iOS carries deployment.json inside it: another one is another app.
+    ios: Boolean(list.ios?.release) && (!before || !isDeepStrictEqual(before.ios, list.ios) || !isDeepStrictEqual(before.app?.deployment, list.app?.deployment)),
   };
   if (!known) lines.push("no run has delivered the list yet: every part of it");
   else lines.push(`against ${known.slice(0, 12)}, the last run that delivered: ${Object.entries(changed).filter(([, is]) => is).map(([part]) => part).join(", ") || "no part"} changed`);
@@ -249,12 +260,16 @@ export function decide({ dir, commit, tip, base, byHand = null }) {
   const app = serving && (changed.app || servingNew);
   if (changed.app && !serving) lines.push(`${TFVARS} does not set api_serving = true yet, so api has no service for app to call: app waits for the run that sets it`);
   if (app && !changed.app) lines.push(`${TFVARS} sets api_serving = true since the last run that delivered: app, which waited for the service`);
+  // So does the app for iOS, whose page calls the same service.
+  const ios = Boolean(list.ios?.release) && serving && (changed.ios || servingNew);
+  if (changed.ios && !serving) lines.push("the app for iOS waits for api's service too");
+  if (list.ios && !list.ios.release) lines.push(NO_IOS);
   const widgets = changed.api || changed.app;
   if ((changed.api || changed.facts) && !hasImage(dir, commit)) {
     lines.push(`${TFVARS} names no api_image yet, so api has no jobs: its image alone; name the digest it prints in api_image, then run api by hand`);
-    return { deliver: true, commit, image: changed.api, api: false, facts: false, app, widgets, lines };
+    return { deliver: true, commit, image: changed.api, api: false, facts: false, app, widgets, ios, lines };
   }
-  return { deliver: true, commit, image: false, ...changed, app, widgets, lines };
+  return { deliver: true, commit, image: false, ...changed, app, widgets, ios, lines };
 }
 
 // tofu/ci.env: the two lines bootstrap.sh prints, neither of them a secret, and nothing else.

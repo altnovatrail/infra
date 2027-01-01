@@ -1,24 +1,29 @@
 {
   "format": 1,
   "api": {
-    "release": "v0.1.111",
+    "release": "v0.1.112",
     "binary": {
-      "name": "api_v0.1.111_linux_amd64",
-      "sha256": "54c420a12b2682d1d70f0a25f955473bcda35044c820bc5315c8b67715af0f45"
+      "name": "api_v0.1.112_linux_amd64",
+      "sha256": "62db1aca4dd9d90696145511404b28e5a234f3282ad32812c256a61a55856c99"
     },
     "dockerfile": {
       "sha256": "4aad972dc02e9fa84f5e596488e0a9cc158029cfe221eaab8eac9494d1675eb1"
     }
   },
   "app": {
-    "release": "v0.1.90",
+    "release": "v0.1.91",
     "archive": {
-      "name": "app_v0.1.90.tar.gz",
-      "sha256": "64a8efd38f85e7eccbb521d958a4bb0ee60424b8f24f28b63186bb360d9a5024"
+      "name": "app_v0.1.91.tar.gz",
+      "sha256": "96f14c1d7dbbb437eca8408246a501a3a0715cf9515e8040d074f6f7489c5565"
     },
     "deployment": {
       "sha256": "0d514e008004453a8dfa6596b1bdaac638fb24714582f0062796cafebbee9565"
     }
+  },
+  "ios": {
+    "bundleId": "com.altedtech.novatrail",
+    "name": "NovaTrail",
+    "googleClientId": "306463944576-34uinunmuddirhrm7ckoldeva6p30ehi.apps.googleusercontent.com"
   },
   "admission": {
     "rung": "author"

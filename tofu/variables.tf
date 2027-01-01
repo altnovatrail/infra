@@ -347,6 +347,18 @@ variable "api_request_timeout" {
   }
 }
 
+variable "api_shell_origins" {
+  description = "The exact origins of the native shells app runs in, API_SHELL_ORIGINS of the service, which api answers CORS for beside the site's: [\"capacitor://localhost\"] for a deployment with the app for iOS, the origin of every app on Capacitor there. Empty, the variable is not set and no shell reaches api. An api older than the one that brings it ignores it."
+  type        = list(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition     = alltrue([for origin in var.api_shell_origins : can(regex("^capacitor://[a-z0-9]([a-z0-9.-]*[a-z0-9])?$", origin))]) && length(distinct(var.api_shell_origins)) == length(var.api_shell_origins)
+    error_message = "api_shell_origins lists exact origins of the scheme capacitor, such as capacitor://localhost, in lowercase, with no port, path or *, none twice."
+  }
+}
+
 # Platform AI on the deployment: the lowest admission rung, the mode of reading, the catalog's list
 # of modules and the platform's key of Anthropic, which the service and the jobs of the check are
 # told.

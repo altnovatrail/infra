@@ -105,7 +105,7 @@ The recipes of the checks and of the deployment run without GitHub Actions too �
 | Repository | What `infra` takes | What `infra` gives |
 |---|---|---|
 | `spec` | the rules, `release-verify`, the admission table and the format of `/deployment.json` — the part `deployment/` with its own version, a schema at a permanent path and reading vectors | the rows «For spec's registers» of table 3, [run/QUESTIONS.md](../run/QUESTIONS.md) |
-| `api` | the release's binary and `Dockerfile` by the build contract, the commands of the configuration check, of the migrations, of the job after the deployment, of `sweep` and of the operator's `tasks`; the log line `task_reported` | the image, the revision and the jobs, the facts file — the path in `API_ADMISSION_FACTS_FILE`, the rung — in `API_ADMISSION_RUNG`, the mode of reading — in `API_READING_MODE`, the catalog's list — in `API_CATALOG_MODULES`, the platform's key of Anthropic — the path in `API_ANTHROPIC_KEY_FILE`, the databases' connection strings from the secrets, `API_APP_ORIGIN`, the schedule of `sweep`, the address `*.run.app` |
+| `api` | the release's binary and `Dockerfile` by the build contract, the commands of the configuration check, of the migrations, of the job after the deployment, of `sweep` and of the operator's `tasks`; the log line `task_reported` | the image, the revision and the jobs, the facts file — the path in `API_ADMISSION_FACTS_FILE`, the rung — in `API_ADMISSION_RUNG`, the mode of reading — in `API_READING_MODE`, the catalog's list — in `API_CATALOG_MODULES`, the platform's key of Anthropic — the path in `API_ANTHROPIC_KEY_FILE`, the databases' connection strings from the secrets, `API_APP_ORIGIN`, `API_SHELL_ORIGINS`, the schedule of `sweep`, the address `*.run.app` |
 | `app` | the build's archive with `deployment.schema.json`, `csp.json`, `NOTICE` and `LICENSE` | `/deployment.json`, the headers, the origin `web.app` and the authorized domain of Firebase, the widgets' site its page frames |
 | `modules` | through `api`'s `modules.json` at the list's tag: the release's index and the archives of the packages that pin widgets, by `release-verify` and the chain of digests | each bundle on the widgets' site, under its own policy |
 | `canvas` | — | later, a separate Hosting site for the samples page |
@@ -172,6 +172,8 @@ Not `infra`: `api` keeps the Neon database `aws-us-east-1`; Firebase Auth proces
 }
 ```
 
+A deployment with the app for iOS adds the block `ios`: `bundleId`, `name` and `googleClientId`, all three, and the release to build: its checks, its jobs `web` and `ios` in the workflow below and its environment are in [the app for iOS](#39-the-app-for-ios).
+
 The name of the binary of `api` is by the contract of its release, `api_<tag>_linux_amd64`; beside the binary the release carries the `Dockerfile` and `SHA256SUMS`, each file with a signature ([`api` v0.1.5](https://github.com/altnovatrail/api/releases/tag/v0.1.5)). The platform's list is `deploy/production.json`; a release of `api` or `app` is raised in it by `just pin-api` or `just pin-app`, which `spec`'s `xrepo ship` runs by `.github/pins.json` on the release's verified files, or by hand. The deployment runs the binary's commands `check`, `migrate` and `after` as jobs, the clock runs `sweep` as one, the operator runs `tasks` as one, by hand, and `countries`, `invite` and `reports` with the binary itself (`api`'s README at [v0.1.16](https://github.com/altnovatrail/api/blob/v0.1.16/README.md) and [v0.1.20](https://github.com/altnovatrail/api/blob/v0.1.20/README.md)).
 
 **A pull request with the list** — CI without access to production:
@@ -235,7 +237,7 @@ Each job after `target` asks on a retry whether `main` is at the commit. `.githu
 **The operator's step before the first deployment**, after `bootstrap.sh`:
 1. `tofu/ci.env` — the two lines that `bootstrap.sh` printed, `GCP_WORKLOAD_IDENTITY_PROVIDER=…` and `GCP_CONFIG_SERVICE_ACCOUNT=…`, and nothing else; the file is committed and goes through review;
 2. the GitHub environments `production-config`, `production` and `production-hosting`: Settings → Environments → New environment, in each "Deployment branches and tags" → "Selected branches and tags" → the rule `main`. No reviewers and no wait timer: the approval is the review of the pull request. An environment that does not exist GitHub creates itself at the first job — with no rule, and then `ci-deploy-environments` of the job `config` stops the run before the jobs `api` and `app`;
-3. in `production-config`, the environment's secrets `TF_VAR_billing_account` and `TF_VAR_operator_email`; the other environments have no secrets.
+3. in `production-config`, the environment's secrets `TF_VAR_billing_account` and `TF_VAR_operator_email`; `production` and `production-hosting` have no secrets.
 
 While `tofu/ci.env`, `tofu/production.auto.tfvars` and `tofu/backend.hcl` are not in `main`, a run of the deployment is green and does nothing; once they are, every merge that changes the deployment's paths applies the configuration in the project they name.
 
@@ -251,7 +253,7 @@ A deployment that did not get through is repeated by rerunning its jobs, or fixe
 - `tofu/secrets.tf` — the secret `api-admission-facts` with a replica only in the region and with no value: the deployment adds each version. The module does not delete it: `deletion_protection = true`, since the revision mounts one of its versions. Reading is for the service account `api-run`.
 
 **The service, the jobs and the service accounts in the module:**
-- `tofu/api.tf` — the jobs `api-<name>` by the list `api_jobs`, `check`, `migrate`, `after`, `sweep` and `tasks` by default, and the service `api`. The container of the service and of each job is named `api`: `gcloud` takes an unnamed one for someone else's, and `--update-secrets` sets up a facts volume of its own in place of the module's. The jobs appear when `api_image` names the first image from `images`, and the service after them, when `api_serving = true` as well: the first deployment runs the check and the migrations as jobs before the service takes its first request. The deployment changes their image, and for the service and the jobs of the part `check` also the version of the facts' secret in the volume; the rest is the module's. The service gets the pooler's strings of both databases as variables from their secrets, `API_DATABASE_URL` and `API_OPENFGA_DATABASE_URL`, and `API_APP_ORIGIN` — the origin of the default Hosting site; the service and the jobs of the part `check` have one facts volume, the module's `admission-facts`, and an `apply` after a deployment changes nothing. Neither the service nor a job is told a store of scans of consent forms: `api` keeps none. Since a deployment has given the traffic to a revision by name, a change of the service's template by an `apply` makes a revision with no traffic, and reaches the traffic with the next deployment of `api`. The jobs with `schedule` run through Cloud Scheduler and the service account `api-scheduler`, and only when the service exists: `sweep` every day at 09:00 UTC. The operator's job is below;
+- `tofu/api.tf` — the jobs `api-<name>` by the list `api_jobs`, `check`, `migrate`, `after`, `sweep` and `tasks` by default, and the service `api`. The container of the service and of each job is named `api`: `gcloud` takes an unnamed one for someone else's, and `--update-secrets` sets up a facts volume of its own in place of the module's. The jobs appear when `api_image` names the first image from `images`, and the service after them, when `api_serving = true` as well: the first deployment runs the check and the migrations as jobs before the service takes its first request. The deployment changes their image, and for the service and the jobs of the part `check` also the version of the facts' secret in the volume; the rest is the module's. The service gets the pooler's strings of both databases as variables from their secrets, `API_DATABASE_URL` and `API_OPENFGA_DATABASE_URL`, `API_APP_ORIGIN` — the origin of the default Hosting site — and, when `api_shell_origins` names any, `API_SHELL_ORIGINS` — the origins of the native shells; the service and the jobs of the part `check` have one facts volume, the module's `admission-facts`, and an `apply` after a deployment changes nothing. Neither the service nor a job is told a store of scans of consent forms: `api` keeps none. Since a deployment has given the traffic to a revision by name, a change of the service's template by an `apply` makes a revision with no traffic, and reaches the traffic with the next deployment of `api`. The jobs with `schedule` run through Cloud Scheduler and the service account `api-scheduler`, and only when the service exists: `sweep` every day at 09:00 UTC. The operator's job is below;
 - `tofu/identities.tf` — `api-run`, which reads the facts' secret, the service's secrets and the jobs' secrets, and `api-deploy`: a push to `images`, a new version of the facts' secret, the role `apiDeployer` on the service and the jobs — `bootstrap.sh` holds its rights — and the right to run them as `api-run`. On the project `api-run` has one role, `signInUsers`, and `api-deploy` none: its rights are on its own resources. The Workload Identity Federation pool lets the deployment in only from the GitHub environment that the output `deploy_environment` names, by default `production`;
 - `tofu/secrets.tf` — the service's secrets, the pooler's strings `api-database-url` and `api-openfga-database-url` — at once, before the service, and the module does not delete them; the secrets that the jobs name: for `migrate`, the direct connection strings to both databases. All of them have no values, and a job that names a secret of the service reads that same secret.
 
@@ -303,12 +305,12 @@ Rollback — as any deployment, a pull request with the former block `app`; a ro
 | What | Address | When it changes |
 |---|---|---|
 | `app` | `<project>.web.app` | its own domain on Hosting — when one is bought |
-| `api` | `*.run.app` of its service, CORS to the exact origin of `app` | when there is a domain of its own; how is to be decided then, Cloud Run's domain mapping is in Preview |
+| `api` | `*.run.app` of its service, CORS to the exact origins of `app`, the site's and the native shell's | when there is a domain of its own; how is to be decided then, Cloud Run's domain mapping is in Preview |
 | `authDomain` of Firebase Auth | `<project>.firebaseapp.com` | does not change: `app` signs in with a window |
 | the widgets' domain | `<project>-widgets.web.app`, the second Hosting site, which serves only the bundles | whether it moves to a domain bought with the main one is decided with it |
 | the main domain | none | bought after О-16, before the public launch (О-16, Т-17) |
 
-Each site answers at two addresses, `web.app` and `firebaseapp.com`, with the same content, and only `web.app` is named: the widgets' `firebaseapp.com` address is in no `deployment.json`. The origin of `app` is only `web.app`: the CORS of `api` and `/deployment.json` name it. The authorized domains of the Firebase project (Т-19) are it and `firebaseapp.com`, as the module's full list.
+Each site answers at two addresses, `web.app` and `firebaseapp.com`, with the same content, and only `web.app` is named: the widgets' `firebaseapp.com` address is in no `deployment.json`. The origin of the site of `app` is only `web.app`: the CORS of `api` and `/deployment.json` name it. The app for iOS opens at `capacitor://localhost`, which the CORS of `api` names beside it, by `api_shell_origins`. The authorized domains of the Firebase project (Т-19) are `web.app` and `firebaseapp.com`, as the module's full list.
 
 **The samples page of `canvas`** does not move to the hosting yet. It will move as a separate site of the project with its own origin when the author decides so — Google is a processor for Hosting: "Erase everything on this device" and a sign-in of another account in `app` erase the web storage of its origin, while its sign-out erases nothing, and Firebase's logs would then also get the IP addresses of the devices on which children's samples are made.
 
@@ -324,6 +326,7 @@ Each site answers at two addresses, `web.app` and `firebaseapp.com`, with the sa
 |---|---|---|
 | Identity Platform and its settings, the authorized domains | the module, by the configuration's service account | `tofu/sign_in.tf` |
 | sign-in through Google, the OAuth client, the consent screen | the operator, once, after the first `apply` | in the project; the client's secret is only with Google |
+| Google's client of the type iOS, for the app for iOS | the operator, once | in the project, with no secret; its ID — `ios.googleClientId` of the list |
 | the rights of `api` on the sign-in users | `bootstrap.sh` creates the role, the module grants it | `tofu/bootstrap.sh`, `tofu/identities.tf` |
 
 The price is by monthly active users: sign-in through Google is free up to 50,000, then $0.0055 for each (sources 4.7).
@@ -334,6 +337,8 @@ The price is by monthly active users: sign-in through Google is free up to 50,00
 3. Google Auth Platform: Audience — External and In production: in the mode Testing only the named test users sign in, no more than 100 (sources 4.7). Scopes — only the default ones, email, profile and openid; they need no app verification. The user will see the name and the logo after brand verification, and before it the address `<project>.firebaseapp.com`; brand verification comes with a domain of its own, after О-16. The API does not read the Audience: the operator checks it in the console;
 4. do not touch the authorized domains in the console: the module holds them, and the next `apply` removes one added by hand;
 5. `tofu plan` after the step shows no changes: the step changes the sign-in provider, not the settings the module holds.
+
+**The operator's step: Google's client for the app for iOS**, only for a deployment with that app. Google Cloud → Google Auth Platform → Clients → Create client, in the deployment's own project: the sign-in service takes the tokens of another project's client only once its ID is added to the provider by hand (sources 4.7). The type is iOS; the Bundle ID is the app's; App Store ID and Team ID stay empty and App Check off. The client has no secret, and its file is not needed: its ID goes into the block `ios` of the list. No app for iOS is made in Firebase.
 
 A learner signs in through the window with their own Google account, not only with the operator's. Self-hosting does the same step in its own project.
 
@@ -426,7 +431,8 @@ There is no cloud in the code other than Google Cloud. `bootstrap.sh` and the ro
 | the CI service account and the pool's provider for the workflow | `tofu/ci.env`, the two lines that `bootstrap.sh` prints | own |
 | the billing account, the operator's address | `TF_VAR_billing_account`, `TF_VAR_operator_email` | own |
 | the CI pool, the repository and its numbers | `workload_identity_pool_id`, `github_oidc_subject_prefix` | own |
-| the GitHub environments of the deployment and of the publishing | `deploy_environment`, `hosting_environment`, and the workflow takes them from the module's outputs; `production-config` is a constant | own |
+| the GitHub environments of the deployment and of the publishing | `deploy_environment`, `hosting_environment`, and the workflow takes them from the module's outputs; `production-config` and `production-ios` are constants | own |
+| the app for iOS | the block `ios` of the list with the copy's own Bundle ID and name, the secrets of `production-ios` from the copy's own Apple account; without the block, none is built | own |
 | the Hosting sites and the sign-in domains | the project ID: `<project>.web.app`, `<project>.firebaseapp.com`; `web.app` is also the origin of `app` in the service's `API_APP_ORIGIN`; the widgets' site `<project>-widgets.web.app`, so the project ID is at most 22 characters | own |
 | the image of `api` and the service | `api_image` — an image from the copy's registry, `api_serving` | own |
 | the databases `api` and `openfga` | its own Neon project; four connection strings as versions of the secrets `api-migrate-database-url`, `api-migrate-openfga-database-url`, `api-database-url` and `api-openfga-database-url`, by the operator's hand | own |
@@ -585,6 +591,35 @@ A Custom-Time cannot decrease, but a rewrite of the object resets it. A form wit
 **What it called and cost** the operator reads from the lines `ai_usage` of `api`'s log and from the quota's counters in the database `api`, by the queries of [SELF-HOSTING.md](../SELF-HOSTING.md#11-logs-region-and-what-only-the-platform-has); on `novatrail` nobody has read them yet (Д32).
 
 **A copy** keeps the defaults — the rung `full`, the mode `pair`, the whole pinned index, no key — or names its own values, and declares only facts that hold for it ([SELF-HOSTING.md](../SELF-HOSTING.md#8-your-list)).
+
+### 3.9. The app for iOS
+
+A part of the deployment that a list may leave out. The platform's app and a copy's are built the same way, each under its own Bundle ID and name and with its own Apple account.
+
+**The block `ios` of the list** — `bundleId`, `name` and `googleClientId`, all three. Once there is a release to build, it names that too — `release`, a tag of `app`, and `archive` and `site`, the name and sha256 of `app-ios_<tag>.tar.gz`, the project, and of `app_<tag>.tar.gz`, the site's build of the same release, whose page goes into the app: all three or none. The site and the app may stand on different releases, and the check warns of it. The first release goes into the block by `just pin-ios <tag> <folder>`, once the operator's step below is done; from then on `just pin-app` raises it with the site's.
+
+**In a pull request with the list** both archives go through `release-verify` and the sha256 from the list; the archive of the site is the very one the project was released with, by the project's `release.json`; and `deployment.json` holds for the address of the app's shell too, `capacitor://localhost`.
+
+**The app for iOS in code** — a new release of it, a change of its block or of `deployment.json`, which lies inside the app, gives a new build in TestFlight:
+- `tools/deploy/ios.mjs`, `just deploy-ios-files <folder>`, on Linux — verifies both archives and writes what the Mac builds from: the project's archive as it came, `web/`, the page that the project's `scripts/shell.ts` writes, and `build.json`, the settings;
+- `tools/deploy/ios-mac.mjs`, on a Mac with the exact Xcode and Node.js alone — `ready` holds the certificate, its key and the profile to one another and warns of their end from 90 days before; `build` runs the project's `ios/archive.sh` with no signature and holds the app to what was asked; `sign` signs it by `codesign` in a keychain made for the command, reads the signature back and packs the `.ipa`;
+- `tools/deploy/testflight.mjs` — `check` asks App Store Connect for the app and its internal group before the build; `send` uploads the build by the App Store Connect API, waits until Apple has processed it, 45 minutes at most, and gives it to the internal groups. Run again, it sends no second build of a number;
+- `tools/deploy/ios-rehearsal.mjs` — `ready` and `sign` with a certificate and a profile made on the spot and thrown away.
+
+The number of a build is that of the workflow's run. In a pull request that changes the list or what builds the app `.github/workflows/ios.yml` builds it on a Mac and rehearses the signature, with no secret; the check is not required. `just deploy-ios-test` runs all of it on Linux against stand-ins.
+
+**The two jobs of the deploy workflow:**
+
+| Job | Environment | What it does |
+|---|---|---|
+| `web` | none | only when the part `ios` goes, after `widgets` and `api` as `app` does: `production-ios` exists and runs only from `main`, then `just deploy-ios-files`; the folder as an artifact |
+| `ios`, on GitHub's machine `xcode-27` | `production-ios` | the number of Xcode's build, then `ios-mac.mjs` and `testflight.mjs`, each step with its own secrets alone |
+
+GitHub cancels a job that got no Mac in fifteen minutes: "Re-run failed jobs" asks again. While the job `ios` waits for a machine or for Apple, the next deployment waits in the queue; cancelling the run frees it, and the next push delivers its parts.
+
+**The operator's step before the first release of it:** the environment `production-ios` with the rule `main`, as the other three; its six secrets, `IOS_CERTIFICATE`, `IOS_CERTIFICATE_KEY`, `IOS_PROFILE`, `APP_STORE_CONNECT_KEY`, `APP_STORE_CONNECT_KEY_ID` and `APP_STORE_CONNECT_ISSUER_ID`; and in App Store Connect the app and an internal group of testers. The guide has [the steps](../SELF-HOSTING.md#15-an-app-for-ios-of-your-own).
+
+**Back** it goes only forward: TestFlight takes no lower number of a build, and testers keep the one they have. The list's former release gives a new build of the older app.
 
 ## 4. Sources
 

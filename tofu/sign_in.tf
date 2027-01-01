@@ -3,7 +3,10 @@
 #
 # Sign-in with Google itself is not here: its OAuth client and consent screen cannot be made by any
 # API, and the provider's resource for it would keep the client's secret in the state in plain
-# text, so the operator turns it on in Firebase's console once, after the first apply.
+# text, so the operator turns it on in Firebase's console once, after the first apply. Nor is
+# Google's client of the type iOS, which the app for iOS signs in by: the operator makes it by hand in
+# this project, and the deployment's list names its ID. The project has no app for iOS of Firebase's
+# own: app signs in there by the parameters of the web app, and Firebase would only make one more key.
 
 resource "google_identity_platform_config" "this" {
   project = var.project_id

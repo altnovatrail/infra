@@ -89,7 +89,7 @@ test("a project not set up yet: nothing is delivered, and the files it waits for
 test("no list: the configuration alone", () => {
   const r = repository();
   const d = decideAt(r, r.commit(setUp), null);
-  assert.deepEqual({ ...d, lines: undefined }, { deliver: true, commit: d.commit, image: false, api: false, facts: false, app: false, widgets: false, lines: undefined });
+  assert.deepEqual({ ...d, lines: undefined }, { deliver: true, commit: d.commit, image: false, api: false, facts: false, app: false, widgets: false, ios: false, lines: undefined });
 });
 
 test("no run has delivered yet: every part of the list", () => {
@@ -132,6 +132,7 @@ test("against the last run that delivered, each part changes alone, and the rest
     ["the catalog's list", { "tofu/production.auto.tfvars": `${tfvars}api_catalog_modules = ["novatrail/check-board"]\n` }, { api: false, facts: true, app: false, widgets: false }],
     ["the modules of a new profile", { "tofu/production.auto.tfvars": `${tfvars}api_new_profile_modules = ["novatrail/check-board"]\n` }, { api: false, facts: true, app: false, widgets: false }],
     ["the key's version", { "tofu/production.auto.tfvars": `${tfvars}api_anthropic_key_version = "2"\n` }, { api: false, facts: true, app: false, widgets: false }],
+    ["the origins of the native shells", { "tofu/production.auto.tfvars": `${tfvars}api_shell_origins = ["capacitor://localhost"]\n` }, { api: false, facts: true, app: false, widgets: false }],
     ["the mode of reading", { "tofu/production.auto.tfvars": `${tfvars}api_reading_mode = "single"\n` }, { api: false, facts: true, app: false, widgets: false }],
     ["another value of the configuration", { "tofu/production.auto.tfvars": `${tfvars}budget_amount = "6"\n` }, { api: false, facts: false, app: false, widgets: false }],
     ["a module put in a list over lines", { "tofu/production.auto.tfvars": `${tfvars}api_catalog_modules = [\n  "novatrail/check-board",\n]\n` }, { api: false, facts: true, app: false, widgets: false }],
@@ -204,10 +205,56 @@ test("the run that brings api's service delivers app, which waited for it, thoug
   assert.equal(next.app, false, "once delivered with the service, app goes again only when it changes");
 });
 
+test("the app for iOS goes when its block or the deployment.json inside it changed, once the list names a release of it", async (t) => {
+  const values = { bundleId: "org.example.novatrail", name: "NovaTrail", googleClientId: "0-synthetic.apps.googleusercontent.com" };
+  const ios = (release) => ({ ...values, release, archive: { name: `app-ios_${release}.tar.gz`, sha256: "6".repeat(64) }, site: { name: `app_${release}.tar.gz`, sha256: "3".repeat(64) } });
+  const before = { ...list(), ios: ios("v0.1.0") };
+  const file = { ...before, app: { ...before.app, deployment: { sha256: "7".repeat(64) } } };
+  const cases = [
+    ["the values alone, and no release", list(), { ...list(), ios: values }, false, false],
+    ["the first release", { ...list(), ios: values }, { ...list(), ios: ios("v0.1.0") }, true, false],
+    ["the next release, the site as it was", before, { ...before, ios: ios("v0.1.1") }, true, false],
+    ["another name under the icon", before, { ...before, ios: { ...ios("v0.1.0"), name: "Mine" } }, true, false],
+    ["the site alone", before, { ...list("v0.1.5", "v0.1.1"), ios: ios("v0.1.0") }, false, true],
+    ["another deployment.json", before, file, true, true],
+    ["api alone", before, { ...list("v0.1.6"), ios: ios("v0.1.0") }, false, false],
+    ["the block taken away", before, list(), false, false],
+  ];
+  for (const [name, was, is, wanted, site] of cases) {
+    await t.test(name, () => {
+      const r = repository();
+      const delivered = r.commit({ ...setUp, "deploy/production.json": was, "deploy/production/facts.json": facts });
+      const d = decideAt(r, r.commit({ "deploy/production.json": is }), delivered);
+      assert.deepEqual([d.ios, d.app], [wanted, site], d.lines.join("\n"));
+      assert.equal(/names no release of the app for iOS: none is built/.test(d.lines.join("\n")), Boolean(is.ios && !is.ios.release));
+    });
+  }
+
+  await t.test("no run has delivered yet, with api's service and without it", () => {
+    const r = repository();
+    const files = { ...setUp, "deploy/production.json": before, "deploy/production/facts.json": facts };
+    assert.equal(decideAt(r, r.commit(files), null).ios, true);
+    const held = r.commit({ "tofu/production.auto.tfvars": tfvars.replace("api_serving = true\n", "") });
+    const d = decideAt(r, held, null);
+    assert.equal(d.ios, false);
+    assert.match(d.lines.join("\n"), /the app for iOS waits for api's service too/);
+    assert.equal(decideAt(r, r.commit({ "tofu/production.auto.tfvars": tfvars }), held).ios, true, "the run that brings the service delivers it");
+  });
+
+  await t.test("by hand: alone, and nothing where the list names no release", () => {
+    const r = repository();
+    const named = decideAt(r, r.commit({ ...setUp, "deploy/production.json": before }), null, "ios");
+    assert.deepEqual([named.ios, named.app, named.widgets, named.api], [true, false, false, false]);
+    const none = decideAt(r, r.commit({ "deploy/production.json": { ...list(), ios: values } }), null, "ios");
+    assert.deepEqual([none.deliver, none.ios], [true, false]);
+    assert.match(none.lines.join("\n"), /names no release of the app for iOS: none is built/);
+  });
+});
+
 test("the inputs of a run started by hand are its parts, and only true or false", () => {
-  assert.equal(partsOfInputs({ INPUT_IMAGE: "false", INPUT_API: "true", INPUT_FACTS: "false", INPUT_APP: "true", INPUT_WIDGETS: "false" }), "api,app");
-  assert.equal(partsOfInputs({ INPUT_IMAGE: "false", INPUT_API: "false", INPUT_FACTS: "false", INPUT_APP: "false", INPUT_WIDGETS: "true" }), "widgets");
-  assert.equal(partsOfInputs({ INPUT_IMAGE: "false", INPUT_API: "false", INPUT_FACTS: "false", INPUT_APP: "false", INPUT_WIDGETS: "false" }), "");
+  assert.equal(partsOfInputs({ INPUT_IMAGE: "false", INPUT_API: "true", INPUT_FACTS: "false", INPUT_APP: "true", INPUT_WIDGETS: "false", INPUT_IOS: "false" }), "api,app");
+  assert.equal(partsOfInputs({ INPUT_IMAGE: "false", INPUT_API: "false", INPUT_FACTS: "false", INPUT_APP: "false", INPUT_WIDGETS: "true", INPUT_IOS: "true" }), "widgets,ios");
+  assert.equal(partsOfInputs({ INPUT_IMAGE: "false", INPUT_API: "false", INPUT_FACTS: "false", INPUT_APP: "false", INPUT_WIDGETS: "false", INPUT_IOS: "false" }), "");
   assert.throws(() => partsOfInputs({ INPUT_IMAGE: "", INPUT_API: "true", INPUT_FACTS: "false", INPUT_APP: "false", INPUT_WIDGETS: "false" }), /INPUT_IMAGE is "", not true or false/);
   assert.throws(() => partsOfInputs({ INPUT_IMAGE: "false", INPUT_API: "true", INPUT_FACTS: "false", INPUT_APP: "false" }), /INPUT_WIDGETS is undefined, not true or false/);
 });
@@ -224,7 +271,7 @@ test("a run started by hand delivers the parts it names, widgets with api or app
   assert.deepEqual([api.api, api.app, api.widgets], [true, false, true]);
   const none = decideAt(r, commit, null, "");
   assert.deepEqual([none.deliver, none.image, none.api, none.facts, none.app, none.widgets], [true, false, false, false, false, false]);
-  assert.throws(() => decideAt(r, commit, null, "api,database"), /no part database: the parts are image, api, facts, app, widgets/);
+  assert.throws(() => decideAt(r, commit, null, "api,database"), /no part database: the parts are image, api, facts, app, widgets, ios/);
 });
 
 let server;
@@ -325,7 +372,7 @@ test("the command line: current fails once main moved on, and target prints its 
   const run = (...args) => spawnSync(process.execPath, [script, ...args], { cwd: r.clone, encoding: "utf8", env: { ...process.env, GITHUB_REPOSITORY: "", GITHUB_TOKEN: "" } });
   const here = run("target", first, "--by-hand=api");
   assert.equal(here.status, 0, here.stderr);
-  assert.equal(here.stdout, `deliver=true\ncommit=${first}\nimage=false\napi=true\nfacts=false\napp=false\nwidgets=true\n`);
+  assert.equal(here.stdout, `deliver=true\ncommit=${first}\nimage=false\napi=true\nfacts=false\napp=false\nwidgets=true\nios=false\n`);
   assert.equal(run("current", first).status, 0);
 
   r.commit({ README: "next" });
@@ -340,7 +387,7 @@ test("the command line: current fails once main moved on, and target prints its 
 
   // In the workflow a run started by hand names its parts by its inputs.
   const tip = r.commit({ README: "tip" });
-  const dispatched = spawnSync(process.execPath, [script, "target", tip], { cwd: r.clone, encoding: "utf8", env: { ...process.env, GITHUB_EVENT_NAME: "workflow_dispatch", INPUT_IMAGE: "true", INPUT_API: "false", INPUT_FACTS: "false", INPUT_APP: "false", INPUT_WIDGETS: "false" } });
+  const dispatched = spawnSync(process.execPath, [script, "target", tip], { cwd: r.clone, encoding: "utf8", env: { ...process.env, GITHUB_EVENT_NAME: "workflow_dispatch", INPUT_IMAGE: "true", INPUT_API: "false", INPUT_FACTS: "false", INPUT_APP: "false", INPUT_WIDGETS: "false", INPUT_IOS: "false" } });
   assert.equal(dispatched.status, 0, dispatched.stderr);
   assert.match(dispatched.stdout, /^image=true$/m);
   assert.match(dispatched.stdout, /^api=false$/m);
@@ -357,7 +404,7 @@ test("the workflow: every job after target asks again on a retry, signs in only 
     else if (inJobs && /^ {2}[a-z]+:$/.test(line)) jobs[(name = line.trim().slice(0, -1))] = [];
     else if (inJobs && name) jobs[name].push(line);
   }
-  assert.deepEqual(Object.keys(jobs), ["target", "config", "widgets", "api", "app"]);
+  assert.deepEqual(Object.keys(jobs), ["target", "config", "widgets", "api", "app", "web", "ios"]);
   // The configuration's own environment is fixed, as bootstrap.sh fixes it; the other two are the
   // configuration's outputs, which config checks before any job runs in them.
   const hosting = "\\$\\{\\{ needs\\.config\\.outputs\\.hosting_environment \\}\\}";
@@ -380,11 +427,50 @@ test("the workflow: every job after target asks again on a retry, signs in only 
   assert.match(jobs.app.join("\n"), /\(needs\.widgets\.result == 'success' \|\| needs\.widgets\.result == 'skipped'\)/);
   assert.match(jobs.widgets.join("\n"), /run: just deploy-widgets "\$RUNNER_TEMP\/outputs\.json"/);
   assert.doesNotMatch(jobs.target.join("\n"), /id-token|environment:/);
+  // The app for iOS signs in to nothing in the cloud. A run whose api or widgets failed builds none:
+  // the app calls them; one where they had nothing to do does. The environment is looked at before a
+  // job names it, or GitHub would make it, open to every branch.
+  const [web, ios] = [jobs.web.join("\n"), jobs.ios.join("\n")];
+  for (const body of [web, ios]) {
+    assert.doesNotMatch(body, /id-token/);
+    assert.match(body, /if: github\.run_attempt != '1'\n\s+env:\n\s+COMMIT: \$\{\{ needs\.target\.outputs\.commit \}\}\n\s+run: (just ci-deploy-current|node tools\/deploy\/target\.mjs current) "\$COMMIT"/);
+  }
+  assert.match(ios, /ref: \$\{\{ needs\.target\.outputs\.commit \}\}/);
+  // web has no environment to hold its checkout: it takes the run's own commit, the one target is asked about.
+  assert.doesNotMatch(web, /ref:/);
+  assert.match(jobs.target.join("\n"), /run: just ci-deploy-target "\$GITHUB_SHA" >> "\$GITHUB_OUTPUT"/);
+  assert.match(web, /!cancelled\(\) && needs\.config\.result == 'success' && needs\.target\.outputs\.ios == 'true' &&\n\s+\(needs\.widgets\.result == 'success' \|\| needs\.widgets\.result == 'skipped'\) &&\n\s+\(needs\.api\.result == 'success' \|\| needs\.api\.result == 'skipped'\)/);
+  assert.match(web, /run: just ci-deploy-environments production-ios/);
+  assert.doesNotMatch(web, /environment:|secrets\./);
+  assert.match(ios, /if: "!cancelled\(\) && needs\.web\.result == 'success'"/);
+  assert.match(ios, /^ {4}environment: production-ios$/m);
+  // Its secrets are in the steps that use them alone, and the build, which runs the project's code,
+  // is none of them; the app's file stays on the machine, for an artifact would be everyone's.
+  const steps = ios.split(/^ {6}- /m).slice(1);
+  const withSecrets = steps.filter((step) => step.includes("secrets.")).map((step) => /run: (.*)/.exec(step)[1].split(" ").slice(1, 3).join(" "));
+  assert.deepEqual(withSecrets, ["tools/deploy/ios-mac.mjs ready", "tools/deploy/testflight.mjs check", "tools/deploy/ios-mac.mjs sign", "tools/deploy/testflight.mjs send"]);
+  assert.doesNotMatch(ios.slice(0, ios.indexOf("steps:")), /secrets\./);
+  assert.doesNotMatch(ios, /upload-artifact/);
+  assert.doesNotMatch(ios, /run_attempt \}\}/, "the number of a build is the run's, whatever the attempt");
   assert.match(text, /^concurrency:\n {2}group: deploy\n {2}cancel-in-progress: false$/m);
   for (const [, ref] of text.matchAll(/^\s+- uses: ([^\s]+)/gm)) {
     assert.ok(ref.startsWith("./") || /@[0-9a-f]{40}$/.test(ref), `${ref} is pinned by its commit`);
   }
   assert.doesNotMatch(text, /persist-credentials: true/);
+});
+
+test("the app for iOS is built in a pull request by the same machine, Xcode and Node.js as in the deployment, and with no secret", () => {
+  const read = (...at) => fs.readFileSync(path.join(root, ...at), "utf8");
+  const [deploy, check] = [read(".github", "workflows", "deploy.yml"), read(".github", "workflows", "ios.yml")];
+  const only = (text, pattern) => {
+    const found = [...text.matchAll(pattern)].map((one) => one[1]);
+    assert.equal(found.length, 1, `${pattern} once`);
+    return found[0];
+  };
+  for (const pattern of [/runs-on: (xcode-\S+)/g, /DEVELOPER_DIR: (\S+)/g, /got" != \$'([^']+)'/g, /node-version: (\S+)/g]) assert.equal(only(deploy, pattern), only(check, pattern));
+  assert.equal(only(deploy, /node-version: (\S+)/g), only(read(".devcontainer", "Dockerfile"), /^ARG NODE_VERSION=(\S+)$/gm), "the Node.js of the Mac is the container's");
+  assert.doesNotMatch(check, /secrets\.|environment:|pull_request_target/);
+  for (const [, ref] of check.matchAll(/^\s+- uses: ([^\s]+)/gm)) assert.ok(ref.startsWith("./") || /@[0-9a-f]{40}$/.test(ref), `${ref} is pinned by its commit`);
 });
 
 test("a copy's legal texts changed or taken away are the facts' part, and the same folder is no change", () => {

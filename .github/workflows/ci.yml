@@ -135,6 +135,7 @@ jobs:
             spec/tools/toolchain/toolchain.sh run just deploy-api-test &&
               spec/tools/toolchain/toolchain.sh run just deploy-app-test &&
               spec/tools/toolchain/toolchain.sh run just deploy-widgets-test &&
+              spec/tools/toolchain/toolchain.sh run just deploy-ios-test &&
               spec/tools/toolchain/toolchain.sh run just deploy-target-test &&
               spec/tools/toolchain/toolchain.sh run just tools-install-test &&
               spec/tools/toolchain/toolchain.sh run just organizer-test

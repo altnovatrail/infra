@@ -5,7 +5,7 @@
     "paths": ["deploy/production.json"]
   },
   "app": {
-    "files": ["app_*.tar.gz"],
+    "files": ["app_*.tar.gz", "app-ios_*.tar.gz"],
     "recipe": "pin-app",
     "paths": ["deploy/production.json"]
   }

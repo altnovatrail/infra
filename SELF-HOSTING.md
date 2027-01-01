@@ -47,7 +47,7 @@ If your billing account is a free trial, upgrade it to a paid account before the
 
 ## 3. Your values
 
-Your fork carries the platform's own `tofu/production.auto.tfvars`, `tofu/backend.hcl` and `tofu/ci.env`. **Replace all three** with yours in your first commit. Keep none of the platform's values: not its `api_image`, an image in the platform's own registry, nor `api_serving`, nor `eval_github_subject_prefixes`, nor the values of its platform AI — `api_admission_rung`, `api_catalog_modules`, `api_reading_mode` and `api_anthropic_key_version`, a version of a secret your project does not hold ([Your list](#8-your-list)). Until then, a push to your `main` runs `Deploy` against the platform's project, and it fails to sign in: the platform's pool admits only the platform's repository.
+Your fork carries the platform's own `tofu/production.auto.tfvars`, `tofu/backend.hcl` and `tofu/ci.env`. **Replace all three** with yours in your first commit. Keep none of the platform's values: not its `api_image`, an image in the platform's own registry, nor `api_serving`, nor `eval_github_subject_prefixes`, nor the values of its platform AI — `api_admission_rung`, `api_catalog_modules`, `api_reading_mode` and `api_anthropic_key_version`, a version of a secret your project does not hold —, nor `api_shell_origins`, unless your copy has an app for iOS of its own ([Your list](#8-your-list)). Until then, a push to your `main` runs `Deploy` against the platform's project, and it fails to sign in: the platform's pool admits only the platform's repository.
 
 Write `tofu/production.auto.tfvars`. It is committed: nothing in it is a secret.
 
@@ -132,7 +132,7 @@ In your fork's Settings → Environments, make three environments. Use the names
 | `production` (`deploy_environment`) | Selected branches and tags → `main` | none |
 | `production-hosting` (`hosting_environment`) | Selected branches and tags → `main` | none |
 
-`TF_VAR_operator_email` is the address the alerts on Cloud Run's metrics, and the budget's too, are mailed to, and the project's contact for Google's security notifications. Without it no alert on Cloud Run is made, the budget mails only the billing account's administrators and users, and for a project with no organization Google's documentation names nobody to get its security letters ([BREACH.md](BREACH.md#1-what-counts-as-a-breach)). With it, the address gets those letters in place of anyone else: in an organization, its administrators no longer get the project's, so give an address they read too. Set the secrets with `gh secret set <name> --env production-config` so their values stay out of your shell's history. None of the environments asks for reviewers: the review of the pull request is the approval.
+`TF_VAR_operator_email` is the address the alerts on Cloud Run's metrics, and the budget's too, are mailed to, and the project's contact for Google's security notifications. Without it no alert on Cloud Run is made, the budget mails only the billing account's administrators and users, and for a project with no organization Google's documentation names nobody to get its security letters ([BREACH.md](BREACH.md#1-what-counts-as-a-breach)). With it, the address gets those letters in place of anyone else: in an organization, its administrators no longer get the project's, so give an address they read too. Set the secrets with `gh secret set <name> --env production-config` so their values stay out of your shell's history. None of the environments asks for reviewers: the review of the pull request is the approval. A copy with [an app for iOS of its own](#15-an-app-for-ios-of-your-own) has a fourth environment, `production-ios`, with the same rule.
 
 The deployment checks these environments itself. After its apply, the job `Configuration` asks GitHub's API that all three exist and run from `main` alone, and stops if not, before the jobs of `api` and `app` run in theirs. GitHub would otherwise create an environment a job names, with no rule of branches. `Configuration` itself runs in `production-config`, so make that one before your first merge.
 
@@ -163,6 +163,7 @@ The configuration turns your project to Identity Platform and holds its settings
 2. Set the public name and the support email. Until Google verifies your brand, which needs a domain of your own, users see `<project_id>.firebaseapp.com` on the consent screen rather than the name ([OAuth App Verification](https://support.google.com/cloud/answer/9110914)). If the console asks for a Web client ID and secret, create a client of type "Web application" in Google Cloud → APIs & Services → Credentials. Give it the authorized redirect URI `https://<project_id>.firebaseapp.com/__/auth/handler`, and paste the secret into this form alone. On the platform, the console made the client by itself and asked for nothing.
 3. Open Google Auth Platform → Audience: **External** and **In production**. In Testing, sign-in is "limited to up to 100 test users listed in the OAuth consent screen" ([Manage App Audience](https://support.google.com/cloud/answer/15549945)). "If your app utilizes only non-sensitive scopes, it is not mandatory for your app to complete the app verification process" ([OAuth App Verification](https://support.google.com/cloud/answer/9110914)), and the default scopes (email, profile, openid) are not sensitive.
 4. Leave the authorized domains alone. The configuration holds them, and its next apply removes any you add by hand.
+5. Only for [an app for iOS of your own](#15-an-app-for-ios-of-your-own): open Google Auth Platform → Clients → Create client, choose the type **iOS** and give your app's Bundle ID. Leave App Store ID and Team ID empty and App Check off. The client has no secret. Its ID goes into the block `ios` of [your list](#8-your-list).
 
 Run `Deploy` by hand once more. Its apply should still say "No changes".
 
@@ -176,6 +177,7 @@ The deployment ships what `deploy/` names. A pull request that changes it is che
   - the exact release of `api` and the sha256 of its binary `api_<tag>_linux_amd64` and of its `Dockerfile`;
   - the exact release of `app` and the name and sha256 of its archive;
   - the sha256 of your `deploy/production/deployment.json`;
+  - only for an app for iOS of your own, the block `ios`: its `bundleId`, its `name` and `googleClientId`, the ID from [Sign-in with Google](#7-sign-in-with-google), and later the release to build ([An app for iOS of your own](#15-an-app-for-ios-of-your-own)). Without such an app remove the block: the platform's names its own app;
   - the admission rung, `full` or `author`: the same as `api_admission_rung` in `tofu/production.auto.tfvars`, which tells it to `api`'s service, by default `full`. The check refuses a list whose rung is not the configuration's. `author` admits the models checked on one person's handwriting or on sets drawn by code: for a copy where its author alone learns, or whose privacy policy tells its adults so, as the platform's version 4 does from 2026-11-28 in "How well the models read" — `spec/legal/texts/privacy-policy/4.md` (`api`'s `docs/build.md`; [docs/architecture.md](docs/architecture.md#38-platform-ai-on-novatrail)). A copy at `author` names `api` v0.1.107 or v0.1.108, whose `tutor` admits every model by a run of an eval. The releases from v0.1.60 to v0.1.106 also admit at `author`, with no eval, reading a workbook page and, from v0.1.72, the calls of a task from paper, and those after v0.1.108 the Check and the tutor's words of a task from paper and the words after a correct answer, on Sonnet 5.6 and Opus 5.6, until a step of [CHANGELOG.md](CHANGELOG.md) says otherwise, by the word of the platform's author, which held on the platform's deployment alone: such an `api` takes that word on any copy, whoever learns there, and never stops, since it has no clock. Facts for a learner under 18 — any of `under_13`, `from_13_to_consent` and `from_consent_to_18` in `facts.json` — come with the rung `full`, and the check refuses them at `author`: `tutor` selects its entries by the rung, not by the learner's age, so at `author` those entries would read a child's work.
 
   Take the files from the releases on GitHub (`gh release download <tag> -R altnovatrail/api`, and the same for `app`), and take each sha256 with `sha256sum`. `api`'s releases also carry a `SHA256SUMS`.
@@ -190,6 +192,7 @@ The deployment ships what `deploy/` names. A pull request that changes it is che
   `spec`'s schema at the submodule's tag and the schema in the build of `app` must both accept it.
 - **`deploy/production/facts.json`** — the deployment facts your copy declares for `api`'s admission to AI, by provider and fact, each to the age categories it holds for. For example, `{"openai": {"data_processing_agreement": ["adult"]}}`. The providers and facts it may name, and its form, are `spec`'s admission table (`spec/admission/admission-table.json` and `$defs/declared_facts` in `spec/admission/schemas/answer-vector.schema.json`). A copy declares only what is true of its own contracts with AI providers. The platform's facts are not yours.
 - **`deploy/production/legal/`** — your own legal texts, if your copy has them: the privacy policy, the terms and the consents your `api` gives your learners in place of the platform's. The folder holds `VERSION`, `legal.yaml` and `texts/` alone, in the layout of `spec`'s part `legal/` (`spec/legal/README.md`), with a privacy policy whose section "Who we are" names you, and nothing but files and folders: a link is refused. Check it with `just -f spec/justfile legal-check-dir deploy/production/legal`. The pull request's check `Deploy` runs the same whenever it checks the list. The deployment lays the folder over `api`'s image at `/etc/api/legal` and names that path in `API_LEGAL_DIR`. `api`'s job `check` refuses a folder that breaks the part's rules before the migrations, and so does its service before a revision takes traffic. Without the folder, `api` gives the platform's texts, the texts of its tag of `spec`. `api` gives the texts to anyone, with no token: they hold no learner's data and no secret.
+- **The app for iOS**, if your copy has one of its own. It opens its page at `capacitor://localhost`, an origin that is never your site's, so tell `api` to answer it, in `tofu/production.auto.tfvars`: `api_shell_origins = ["capacitor://localhost"]`. The origin is the same in every app built on Capacitor, and it opens nothing by itself: a request needs a sign-in token of your own project. Left out, `api` answers your site alone, and the app cannot reach it. An older `api` than the one that brings the value ignores it.
 - **Platform AI**, if your copy opens it. `api` calls a provider only by your own key and only where your facts and your rung admit it. In `tofu/production.auto.tfvars`:
   - `api_catalog_modules`, the IDs of the modules your catalog gives, such as `["novatrail/olympiad-tasks-1", "novatrail/check-board"]`. Left out, the catalog gives every module of the release. `api`'s job `check` refuses an ID the release does not hold, before the migrations;
   - `api_new_profile_modules`, the IDs of the modules a new profile starts with, connected as it is made, such as `["novatrail/olympiad-tasks-1"]`. Left out, a new profile starts with none, and its learner connects what they choose. Name only modules your catalog gives: `api`'s job `check` refuses another, before the migrations. An older `api` than the one that brings it ignores it;
@@ -298,6 +301,8 @@ just deploy-widgets /tmp/outputs.json       # the widgets' bundles on the widget
 just deploy-widgets-check /tmp/outputs.json # what the widgets' site answers
 ```
 
+An app for iOS of your own takes a Mac too: its [section](#15-an-app-for-ios-of-your-own) has the commands.
+
 The provider bills your project for the calls, through `billing_project` in `tofu/versions.tf`, so your own login works for the apply. Two things are not checked:
 
 - **`app`'s and the widgets' releases with your own login.** `just deploy-app` and `just deploy-widgets` send your access token to Hosting's API without naming a project to bill. Google's APIs may refuse a person's token like that. Nobody has run it so.
@@ -375,7 +380,7 @@ Follow "Run on the dev projects" in [`api`'s `docs/build.md`](https://github.com
 3. `just dev migrate`, then `just dev countries allow US` and `just dev invite`. The country lets the owner's profile be created. The invite code, printed once, lets one owner create an account, and a deleted account needs a new one.
 4. `just dev serve` listens on port 8080 of every interface of its container. On the Docker network `novatrail-api` the container is `api`, by the alias of its devcontainer, so `app`'s proxy reaches it at `http://api:8080`; a container made before the alias came gets it by "Rebuild Container" (`api`'s README, `main` 0a65ddb).
 
-`API_APP_ORIGIN` is `http://127.0.0.1:5173`, as `api`'s `docs/build.md` and `app`'s `docs/architecture.md` both have it, and as the author's run set it. Left unset, it works too. Behind `app`'s proxy every request comes from `app`'s own origin: unset, `api` answers no CORS, and set, it adds CORS's headers for that one origin and refuses no request (`internal/server/cors.go` of `api`).
+`API_APP_ORIGIN` is `http://127.0.0.1:5173`, as `api`'s `docs/build.md` and `app`'s `docs/architecture.md` both have it, and as the author's run set it. Left unset, it works too. Behind `app`'s proxy every request comes from `app`'s own origin: unset, `api` answers no CORS, and set, it adds CORS's headers for that one origin and refuses no request (`internal/server/cors.go` of `api`). `API_SHELL_ORIGINS`, the native shells' origins, is for the app for iOS alone, and a run in the browser needs none.
 
 `just dev-check` runs the whole way once by itself, with a test user, and is a quick check that the configuration holds.
 
@@ -579,3 +584,70 @@ If this execution fails, look at its log in Cloud Run → Jobs → `api-tasks`, 
 **5. Make it last.** The stop lives in your database. The lasting record is a line of `withdrawn-tasks.yaml` in the repository `modules`, which `just withdraw-task <module> <task> <reason> [<version>…]` writes there, with the module by its folder, such as `olympiad-tasks-3`, and with the same reason and versions. It goes out in the next release of `modules`, and reaches every copy with the release of `api` that takes it. Until then `tasks` lists the stop as one the index does not hold yet. Do it soon, but the stop does not wait for it. If you run a copy, the modules are the platform's: open an issue in [`modules`](https://github.com/altnovatrail/modules/issues), with the task and what is wrong, and nothing about a learner.
 
 **How long the reports are kept.** A report of a task stays until you review it and for a year after, also when the task is stopped or has left its module: the report itself names the module, the version and the task. When the profile or the account is deleted, the report stays for that time without their IDs. The record of a stop is never deleted, and it holds nothing about a learner.
+
+## 15. An app for iOS of your own
+
+Skip this section unless you want one: your site works in a browser on an iPhone and an iPad without it. The platform's app opens the platform alone, so a copy builds its own, under its own name and with its own Apple account. The deployment builds it from `app`'s release and your `deployment.json`, signs it and sends it to TestFlight, on GitHub's machines with macOS. Nobody has run it to the end yet: neither the platform nor a copy has sent a build to Apple this way.
+
+**What you need from Apple**, all of it by hand, once:
+
+1. A membership of the [Apple Developer Program](https://developer.apple.com/programs/), which is paid by the year.
+2. A Bundle ID of your own, in [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list), with no capability chosen. It cannot be changed after the first build.
+3. The app with that Bundle ID in [App Store Connect](https://appstoreconnect.apple.com/), and in its TestFlight an **internal** group with you in it. Choose **Enable automatic distribution** for the group. Turn its tester feedback off: a screenshot sent from the app may show a child's work.
+4. A certificate for distribution. Make its key and the request on your own machine, in a folder outside the repository:
+
+   ```bash
+   umask 077
+   openssl req -new -newkey rsa:2048 -nodes -keyout distribution.key -out distribution.csr -subj "/CN=distribution"
+   ```
+
+   Then Certificates → **+** → **Apple Distribution**, give it `distribution.csr` and download the `.cer` file.
+5. A profile: Profiles → **+** → Distribution → **App Store Connect**, your Bundle ID, the certificate of step 4. Download the `.mobileprovision` file.
+6. A key of the App Store Connect API: Users and Access → Integrations → App Store Connect API → **Team Keys**, of the role **Developer**. The `.p8` file is downloaded once. The page shows the key's ID and the issuer's.
+
+**In GitHub**, make the environment `production-ios` with the rule `main`, as the others in [GitHub](#5-github), and give it six secrets. The three files go in as they came from Apple, and the two IDs are typed:
+
+```bash
+R=<your GitHub name>/infra
+base64 < distribution.cer | gh secret set IOS_CERTIFICATE --env production-ios -R "$R"
+gh secret set IOS_CERTIFICATE_KEY --env production-ios -R "$R" < distribution.key
+base64 < <name>.mobileprovision | gh secret set IOS_PROFILE --env production-ios -R "$R"
+gh secret set APP_STORE_CONNECT_KEY --env production-ios -R "$R" < AuthKey_<key ID>.p8
+gh secret set APP_STORE_CONNECT_KEY_ID --env production-ios -R "$R"
+gh secret set APP_STORE_CONNECT_ISSUER_ID --env production-ios -R "$R"
+```
+
+Then delete the files, or keep them where only you can read them. With the certificate's key and the key of the API together anyone can send your testers an app under your name ([BREACH.md](BREACH.md#3-cut-the-access)).
+
+**In your values:** Google's client of the type iOS ([Sign-in with Google](#7-sign-in-with-google), step 5), and `api_shell_origins` ([Your list](#8-your-list)).
+
+**In your list**, the block `ios`. The first three values are yours, and the rest names one release of `app` that carries `app-ios_<tag>.tar.gz`. Take each sha256 with `sha256sum`, as for the site, or let `just pin-ios <tag> <folder>` write the three from a folder with the release's `SHA256SUMS` and both archives. Do it once the secrets are there:
+
+```json
+"ios": {
+  "bundleId": "org.example.trail",
+  "name": "Example Trail",
+  "googleClientId": "<number>-<letters>.apps.googleusercontent.com",
+  "release": "v0.3.0",
+  "archive": { "name": "app-ios_v0.3.0.tar.gz", "sha256": "<sha256>" },
+  "site": { "name": "app_v0.3.0.tar.gz", "sha256": "<sha256>" }
+}
+```
+
+The pull request builds the app on a Mac without your secrets, in the workflow **iOS**. After the merge the deployment ships `api` and the site first. Then its job `iOS / TestFlight` builds, signs and sends the app, waits until Apple has processed it, and the build appears in TestFlight. The number of the build is the number of the run. To send a new build of the same release, run `Deploy` by hand with **ios** chosen.
+
+- **A build opens for 90 days.** Send a new one before that, by a new release or by hand.
+- **The certificate and the profile end**, usually after a year. The job reads the days and warns from 90 days before. Then repeat steps 4 and 5 and set the three secrets anew.
+- **No Mac came.** GitHub cancels a job that waited fifteen minutes for a machine. Choose "Re-run failed jobs". While the job waits, or Apple processes the build, the next deployment waits too: cancel the run if that one is urgent, and the merge after it sends the app again.
+- **Apple refused the build.** The job says why in Apple's words. Mend it, and run `Deploy` with **ios** again.
+- **Without the environment or a secret** the job fails and names what is missing. `api` and the site are deployed by then.
+
+**On a Mac of your own**, with the Xcode that `.github/workflows/deploy.yml` names and the secrets in the environment's variables of the same names, after `just deploy-ios-files files` where the devcontainer is:
+
+```bash
+node tools/deploy/ios-mac.mjs ready files                  # the certificate and the profile
+node tools/deploy/testflight.mjs check files/build.json    # the key, the app, the group
+node tools/deploy/ios-mac.mjs build files <number> work    # a number higher than any sent before
+node tools/deploy/ios-mac.mjs sign files work App.ipa
+node tools/deploy/testflight.mjs send files/build.json <number> App.ipa
+```

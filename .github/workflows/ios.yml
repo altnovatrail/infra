@@ -1,0 +1,97 @@
+# The app for iOS in a pull request that changes what it is built by: the build of the list's
+# release on a Mac, as deploy.yml has it, and a signature by a certificate made for the run and
+# thrown away with it. No secret, no environment, nothing sent to Apple. While the list names no
+# release of it, there is nothing to build, and the run says so.
+#
+# Not required in the ruleset of main: a Mac may keep a pull request waiting for hours.
+name: iOS
+
+on:
+  pull_request:
+    paths:
+      - "deploy/production.json"
+      - "deploy/production/deployment.json"
+      - "tools/deploy/ios*"
+      - ".github/workflows/deploy.yml"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: iOS / web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      build: ${{ steps.files.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - uses: ./.github/actions/tools
+        with:
+          tools: node just jq
+
+      - name: The project and its page
+        id: files
+        run: |
+          if [ -z "$(jq -r '.ios.release // ""' deploy/production.json)" ]; then
+            echo "::notice::deploy/production.json names no release of the app for iOS: none is built."
+            exit 0
+          fi
+          just deploy-ios-files "$RUNNER_TEMP/ios"
+          echo "build=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.files.outputs.build == 'true'
+        with:
+          name: ios
+          path: ${{ runner.temp }}/ios
+          retention-days: 1
+
+  build:
+    name: iOS / build
+    needs: web
+    if: needs.web.outputs.build == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - name: Xcode 27.2, 27B52
+        run: |
+          got="$(xcodebuild -version)"
+          echo "$got"
+          if [ "$got" != $'Xcode 27.2\nBuild version 27B52' ]; then
+            echo "::error::The machine's Xcode is another than the one named here: ${got//$'\n'/, }"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios
+          path: ${{ runner.temp }}/ios
+
+      - name: Build
+        env:
+          NUMBER: ${{ github.run_number }}
+        run: node tools/deploy/ios-mac.mjs build "$RUNNER_TEMP/ios" "$NUMBER" "$RUNNER_TEMP/ios-work"
+
+      - name: Sign, by a certificate thrown away
+        run: node tools/deploy/ios-rehearsal.mjs "$RUNNER_TEMP/ios" "$RUNNER_TEMP/ios-work"

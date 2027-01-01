@@ -13,9 +13,13 @@
 #   api      api's image, release or facts as api-deploy, in the environment the configuration
 #            names for it, production by default, once the widgets are through;
 #   app      app's build as hosting-publish, in the environment of widgets, once api and the
-#            widgets are through.
+#            widgets are through;
+#   web      what the app for iOS is built from — its project and its page —, verified and written on
+#            Linux, only where the list names a release of it, once api and the widgets are through;
+#   ios      the app for iOS built, signed and sent to TestFlight on a Mac, in the environment
+#            production-ios, whose secrets are Apple's: a run without them fails this job alone.
 #
-# Each job signs in to Google through the federated pool, as the identity its environment alone may
+# web and ios touch nothing in the cloud. Every other job after target signs in to Google through the federated pool, as the identity its environment alone may
 # borrow; none of the environments asks for an approval, the review of the pull request is the
 # approval. "Re-run failed jobs" keeps what the jobs before decided, so on a later attempt
 # each job asks first whether main still stands on the commit. A deployment that did not go
@@ -62,6 +66,10 @@ on:
         description: "the bundles of the modules the list's api pins, on the widgets' site"
         type: boolean
         default: false
+      ios:
+        description: "the app for iOS by the list, built and sent to TestFlight"
+        type: boolean
+        default: false
       destroy:
         description: "the configuration may delete and replace what its plan names; read the plan of the run that was refused first"
         type: boolean
@@ -92,6 +100,7 @@ jobs:
       facts: ${{ steps.target.outputs.facts }}
       app: ${{ steps.target.outputs.app }}
       widgets: ${{ steps.target.outputs.widgets }}
+      ios: ${{ steps.target.outputs.ios }}
     steps:
       # The whole history, so that the list of the last run that delivered is there to compare.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -113,6 +122,7 @@ jobs:
           INPUT_FACTS: ${{ inputs.facts }}
           INPUT_APP: ${{ inputs.app }}
           INPUT_WIDGETS: ${{ inputs.widgets }}
+          INPUT_IOS: ${{ inputs.ios }}
         run: just ci-deploy-target "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Nothing to deliver
@@ -155,7 +165,7 @@ jobs:
         id: identity
         run: just ci-deploy-identity >> "$GITHUB_OUTPUT"
 
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ steps.identity.outputs.provider }}
           service_account: ${{ steps.identity.outputs.config_service_account }}
@@ -220,7 +230,7 @@ jobs:
         id: identity
         run: just ci-deploy-identity >> "$GITHUB_OUTPUT"
 
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ steps.identity.outputs.provider }}
           service_account: ${{ needs.config.outputs.hosting_service_account }}
@@ -267,7 +277,7 @@ jobs:
         id: identity
         run: just ci-deploy-identity >> "$GITHUB_OUTPUT"
 
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ steps.identity.outputs.provider }}
           service_account: ${{ needs.config.outputs.deploy_service_account }}
@@ -325,7 +335,7 @@ jobs:
         id: identity
         run: just ci-deploy-identity >> "$GITHUB_OUTPUT"
 
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ steps.identity.outputs.provider }}
           service_account: ${{ needs.config.outputs.hosting_service_account }}
@@ -337,3 +347,131 @@ jobs:
 
       - name: Deploy
         run: just deploy-app "$RUNNER_TEMP/outputs.json"
+
+  # On Linux, where the checks of a release run, so that a Mac is taken only for what needs one.
+  web:
+    name: iOS / web
+    needs: [target, config, widgets, api]
+    if: >-
+      !cancelled() && needs.config.result == 'success' && needs.target.outputs.ios == 'true' &&
+      (needs.widgets.result == 'success' || needs.widgets.result == 'skipped') &&
+      (needs.api.result == 'success' || needs.api.result == 'skipped')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # At the run's own commit, which is the one target delivers.
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - uses: ./.github/actions/tools
+        with:
+          tools: node just
+
+      - name: Whether main still stands on the commit
+        if: github.run_attempt != '1'
+        env:
+          COMMIT: ${{ needs.target.outputs.commit }}
+        run: just ci-deploy-current "$COMMIT"
+
+      # Before a job names it: GitHub makes an environment a job names and does not find, open to
+      # every branch.
+      - name: The environment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: just ci-deploy-environments production-ios
+
+      - name: The project and its page
+        run: just deploy-ios-files "$RUNNER_TEMP/ios"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios
+          path: ${{ runner.temp }}/ios
+          overwrite: true
+          retention-days: 30
+
+  # The secrets go to the steps that use them and to no other: the build runs the project's code, and
+  # sees none. The app's file is no artifact, for a public repository's artifacts are everyone's.
+  ios:
+    name: iOS / TestFlight
+    needs: [target, web]
+    if: "!cancelled() && needs.web.result == 'success'"
+    runs-on: xcode-27
+    timeout-minutes: 90
+    environment: production-ios
+    permissions:
+      contents: read
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      # Before anything else: another build of Xcode is another compiler of what ships.
+      - name: Xcode 27.2, 27B52
+        run: |
+          got="$(xcodebuild -version)"
+          echo "$got"
+          if [ "$got" != $'Xcode 27.2\nBuild version 27B52' ]; then
+            echo "::error::The machine's Xcode is another than the one named here: ${got//$'\n'/, }"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.target.outputs.commit }}
+          persist-credentials: false
+
+      # The Node.js of the Dockerfile's ARG; tools/ci/install.sh installs for Linux alone.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+
+      - name: Whether main still stands on the commit
+        if: github.run_attempt != '1'
+        env:
+          COMMIT: ${{ needs.target.outputs.commit }}
+        run: node tools/deploy/target.mjs current "$COMMIT"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios
+          path: ${{ runner.temp }}/ios
+
+      - name: The certificate and the profile
+        env:
+          IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
+          IOS_CERTIFICATE_KEY: ${{ secrets.IOS_CERTIFICATE_KEY }}
+          IOS_PROFILE: ${{ secrets.IOS_PROFILE }}
+        run: node tools/deploy/ios-mac.mjs ready "$RUNNER_TEMP/ios"
+
+      - name: App Store Connect
+        env:
+          APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: node tools/deploy/testflight.mjs check "$RUNNER_TEMP/ios/build.json"
+
+      # The number of the run: it only grows, and a job run again keeps it.
+      - name: Build
+        env:
+          NUMBER: ${{ github.run_number }}
+        run: node tools/deploy/ios-mac.mjs build "$RUNNER_TEMP/ios" "$NUMBER" "$RUNNER_TEMP/ios-work"
+
+      - name: Sign
+        env:
+          IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
+          IOS_CERTIFICATE_KEY: ${{ secrets.IOS_CERTIFICATE_KEY }}
+          IOS_PROFILE: ${{ secrets.IOS_PROFILE }}
+        run: node tools/deploy/ios-mac.mjs sign "$RUNNER_TEMP/ios" "$RUNNER_TEMP/ios-work" "$RUNNER_TEMP/App.ipa"
+
+      - name: Send
+        env:
+          APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          NUMBER: ${{ github.run_number }}
+        run: node tools/deploy/testflight.mjs send "$RUNNER_TEMP/ios/build.json" "$NUMBER" "$RUNNER_TEMP/App.ipa"
