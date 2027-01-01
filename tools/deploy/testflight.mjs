@@ -142,16 +142,17 @@ async function sendPart(operation, bytes, sleep) {
   const headers = Object.fromEntries((operation.requestHeaders ?? []).map(({ name, value }) => [name, value]));
   for (let tried = 1; ; tried++) {
     let why;
+    let mayRepeat = tried < TRIES;
     try {
       const response = await fetch(operation.url, { method: operation.method, headers, body: bytes, signal: AbortSignal.timeout(PART_FOR) });
       await response.arrayBuffer();
       if (response.ok) return;
       why = `was answered ${response.status}`;
-      if (!again(response.status)) tried = TRIES;
+      mayRepeat &&= again(response.status);
     } catch (error) {
       why = `failed: ${error.message}`;
     }
-    if (tried >= TRIES) throw new Refusal(`the sending of the app's file ${why}; run the job again`);
+    if (!mayRepeat) throw new Refusal(`the sending of the app's file ${why}; run the job again`);
     await sleep(TRY_EVERY * tried);
   }
 }

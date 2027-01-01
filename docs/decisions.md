@@ -1108,18 +1108,19 @@
 
 ## The findings of the analyzers
 
-**R39. A finding of an analyzer that a change of the code cannot close stays open, neither dismissed nor suppressed, and its reason is here; the reasons every repository shares are in `spec`'s log. Of `infra`'s own there are two, both CodeQL's `js/file-access-to-http`, "File data in outbound network request": 15 in `tools/deploy/hosting.mjs` and 16 in `tools/deploy/widgets.mjs`.**
+**R39. A finding of an analyzer that a change of the code cannot close stays open, neither dismissed nor suppressed, and its reason is here; the reasons every repository shares are in `spec`'s log. Of `infra`'s own there are four, all CodeQL's `js/file-access-to-http`, "File data in outbound network request": 15 in `tools/deploy/hosting.mjs`, 16 in `tools/deploy/widgets.mjs`, 21 and 22 in `tools/deploy/testflight.mjs`.**
 - **15** — the call of Hosting's API sends what was read from files: the files of `app`'s build and the widgets' bundles, each of a release `release-verify` accepted and of the sha256 the list or the signed index names, `deployment.json` of the list, and the version's configuration. They are what the site serves to everyone, and sending them is what the release does. The address is Hosting's API, or the upload address that API answered with, and the access token comes from the environment, not from a file.
 - **16** — the read of `modules.json` from `api`'s repository puts one thing from a file into its address: the list's tag of `api`, which the list's schema holds to the form of a tag and which goes through `encodeURIComponent`. It is a `GET` with no body and no token, to `raw.githubusercontent.com`.
+- **21 and 22** — the calls of Apple's App Store Connect API and the sending of the app's file to the address that API named: the Bundle ID, the version and the number of the build, and the signed app itself. Sending it to TestFlight is what the code does. The key comes from the environment, not from a file, and no address is taken from one.
 
-— *Why:* the rule warns of a file's data leaving the machine unseen, as a token of `.npmrc` sent away; here the data are public, and sending them is the purpose. No change of the code closes the findings but one that hides the flow from the analyzer. An open finding with its reason written down is told from a new one by its number and place.
+— *Why:* the rule warns of a file's data leaving the machine unseen, as a token of `.npmrc` sent away; here the data are public or the very build its testers get, and sending them is the purpose. No change of the code closes the findings but one that hides the flow from the analyzer. An open finding with its reason written down is told from a new one by its number and place.
 
 — *Rejected:*
 - dismissing them on GitHub as a false positive: a new flow of the same rule in these files may then pass unread;
 - leaving `tools/deploy/` out of CodeQL: the code that holds the deployment's token would be read by no analyzer;
 - another client than `fetch`, or the upload by a tool such as `curl`: the same flow, only unseen.
 
-— *Consequence:* `tools/deploy/hosting.mjs`; `tools/deploy/widgets.mjs`.
+— *Consequence:* `tools/deploy/hosting.mjs`; `tools/deploy/widgets.mjs`; `tools/deploy/testflight.mjs`.
 
 ## The requests about data
 

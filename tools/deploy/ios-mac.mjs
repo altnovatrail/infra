@@ -256,8 +256,8 @@ export function sign({ files, work, ipa, tools = TOOLS, env = process.env, now =
     fs.mkdirSync(payload);
     const app = path.join(payload, "App.app");
     run(tools.ditto, [appOf(work), app], { what: "the app copied" });
-    fs.copyFileSync(profile, path.join(app, "embedded.mobileprovision"));
-    fs.chmodSync(path.join(app, "embedded.mobileprovision"), 0o644);
+    // Written anew, not copied: the copy would keep the mode of a secret's file, and the app's are read by all.
+    fs.writeFileSync(path.join(app, "embedded.mobileprovision"), fs.readFileSync(profile));
     const wanted = entitlementsOf({ team, bundleId });
     const entitlements = path.join(dir, "entitlements.plist");
     fs.writeFileSync(entitlements, plistOf(wanted));

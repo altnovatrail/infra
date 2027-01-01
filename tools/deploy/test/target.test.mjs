@@ -433,9 +433,12 @@ test("the workflow: every job after target asks again on a retry, signs in only 
   const [web, ios] = [jobs.web.join("\n"), jobs.ios.join("\n")];
   for (const body of [web, ios]) {
     assert.doesNotMatch(body, /id-token/);
-    assert.match(body, /ref: \$\{\{ needs\.target\.outputs\.commit \}\}/);
     assert.match(body, /if: github\.run_attempt != '1'\n\s+env:\n\s+COMMIT: \$\{\{ needs\.target\.outputs\.commit \}\}\n\s+run: (just ci-deploy-current|node tools\/deploy\/target\.mjs current) "\$COMMIT"/);
   }
+  assert.match(ios, /ref: \$\{\{ needs\.target\.outputs\.commit \}\}/);
+  // web has no environment to hold its checkout: it takes the run's own commit, the one target is asked about.
+  assert.doesNotMatch(web, /ref:/);
+  assert.match(jobs.target.join("\n"), /run: just ci-deploy-target "\$GITHUB_SHA" >> "\$GITHUB_OUTPUT"/);
   assert.match(web, /!cancelled\(\) && needs\.config\.result == 'success' && needs\.target\.outputs\.ios == 'true' &&\n\s+\(needs\.widgets\.result == 'success' \|\| needs\.widgets\.result == 'skipped'\) &&\n\s+\(needs\.api\.result == 'success' \|\| needs\.api\.result == 'skipped'\)/);
   assert.match(web, /run: just ci-deploy-environments production-ios/);
   assert.doesNotMatch(web, /environment:|secrets\./);
